@@ -1,0 +1,2913 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PLANN — Sabe a dónde ir en Caracas</title>
+  <meta name="description" content="La app que te dice qué hay abierto, cuánta gente hay, si hay parking y cuánto cuesta — antes de salir de casa. Lanzando en El Hatillo, Caracas." />
+  <meta name="theme-color" content="#5C1228" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='32' fill='%235C1228'/%3E%3Ctext x='32' y='45' font-family='Arial,Helvetica,sans-serif' font-weight='800' font-size='38' fill='%23F07A5A' text-anchor='middle'%3Ep%3C/text%3E%3C/svg%3E" />
+
+  <!-- Open Graph / WhatsApp preview -->
+  <meta property="og:type"        content="website" />
+  <meta property="og:url"         content="https://plann.app/" />
+  <meta property="og:title"       content="PLANN — Sabe a dónde ir en Caracas" />
+  <meta property="og:description" content="Tráfico, parking, precios y ambiente — todo antes de salir de casa. La app de discovery local para Caracas. Lanzando en El Hatillo." />
+  <!-- TODO: reemplazar con screenshot real de la landing una vez publicada en dominio -->
+  <meta property="og:image"       content="https://plann.app/og-preview.jpg" />
+  <meta name="twitter:card"       content="summary_large_image" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@900&family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,300&family=Cormorant+Garamond:ital,wght@1,400;1,500;1,600;1,700&family=IBM+Plex+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            musgo:   '#7A1535',
+            arcilla: '#F07A5A',
+            crema:   '#F2F0E9',
+            carbon:  '#1A1A1A',
+          }
+        }
+      }
+    }
+  </script>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --musgo:   #7A1535;
+      --arcilla: #F07A5A;
+      --crema:   #FFF0EA;
+      --carbon:  #5C1228;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: var(--carbon);
+      color: var(--crema);
+      overflow-x: hidden;
+    }
+
+    /* ── Scrollbar ──────────────────────────────────── */
+    ::-webkit-scrollbar { width: 3px; }
+    ::-webkit-scrollbar-track { background: var(--carbon); }
+    ::-webkit-scrollbar-thumb { background: var(--arcilla); border-radius: 2px; }
+
+    /* ── Noise overlay ──────────────────────────────── */
+    #noise-overlay {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 9000;
+      opacity: 0.045;
+    }
+
+    /* ── Nav pill ───────────────────────────────────── */
+    #nav-pill {
+      transition: background 0.35s ease, backdrop-filter 0.35s ease, border-color 0.35s ease;
+      border: 1px solid rgba(242,240,233,0.08);
+    }
+    #nav-pill.scrolled {
+      background: rgba(92,18,40,0.85);
+      backdrop-filter: blur(22px) saturate(1.4);
+      -webkit-backdrop-filter: blur(22px) saturate(1.4);
+      border-color: rgba(242,240,233,0.16);
+    }
+
+    /* ── Desktop nav / hamburger responsive (CSS only) ─ */
+    .desktop-nav { display: none; }
+    #ham-btn     { display: flex; }
+
+    @media (min-width: 768px) {
+      .desktop-nav { display: flex !important; }
+      #ham-btn     { display: none  !important; }
+      #mob-menu    { display: none  !important; }
+    }
+
+    /* ── Mobile menu ────────────────────────────────── */
+    #mob-menu {
+      display: none;
+      position: fixed;
+      top: 5.5rem;
+      left: 1rem;
+      right: 1rem;
+      z-index: 7500;
+      background: rgba(92,18,40,0.97);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid rgba(242,240,233,0.1);
+      border-radius: 1.5rem;
+      padding: 1.5rem;
+    }
+    #mob-menu.open { display: block; }
+    #mob-menu nav  { display: flex; flex-direction: column; gap: 0.25rem; }
+    #mob-menu a {
+      display: block;
+      padding: 0.75rem 0.5rem;
+      color: rgba(242,240,233,0.6);
+      text-decoration: none;
+      font-size: 0.9rem;
+      font-weight: 500;
+      border-bottom: 1px solid rgba(242,240,233,0.06);
+      transition: color 0.2s;
+    }
+    #mob-menu a:last-child { border-bottom: none; margin-top: 0.5rem; }
+    #mob-menu a:hover { color: var(--crema); }
+
+    /* ── Typography ─────────────────────────────────── */
+    .f-jakarta   { font-family: 'Plus Jakarta Sans', sans-serif; }
+    .f-cormorant { font-family: 'Cormorant Garamond', serif; }
+    .f-mono      { font-family: 'IBM Plex Mono', monospace; }
+
+    /* ── Wordmark — Barlow Condensed 900 ────────────── */
+    .wordmark {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-weight: 900;
+      letter-spacing: -0.01em;
+      line-height: 1;
+    }
+    /* The A — visually larger and in accent color */
+    .a-anchor {
+      display: inline-block;
+      font-size: 1.22em;
+      line-height: 0.82;
+      vertical-align: -0.08em;
+      color: var(--arcilla);
+    }
+
+    /* ── Buttons ────────────────────────────────────── */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      border-radius: 9999px;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-weight: 600;
+      font-size: 0.875rem;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      border: none;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: transform 0.2s cubic-bezier(0.34,1.56,0.64,1), box-shadow 0.2s ease;
+    }
+    .btn:hover { transform: scale(1.03); }
+    .btn:disabled { opacity: 0.6; transform: none; cursor: not-allowed; }
+
+    .btn-primary {
+      background: var(--arcilla);
+      color: var(--crema);
+      padding: 0.875rem 1.75rem;
+    }
+    .btn-primary:hover:not(:disabled) { box-shadow: 0 6px 28px rgba(240,122,90,0.45); }
+
+    .btn-outline {
+      background: transparent;
+      color: var(--crema);
+      padding: 0.875rem 1.75rem;
+      border: 1.5px solid rgba(242,240,233,0.28) !important;
+    }
+    .btn-outline:hover { border-color: rgba(242,240,233,0.8) !important; }
+
+    .btn-sm { padding: 0.5rem 1.2rem; font-size: 0.78rem; }
+
+    /* ── Hero ───────────────────────────────────────── */
+    #hero {
+      position: relative;
+      height: 100dvh;
+      min-height: 600px;
+      overflow: hidden;
+    }
+    .hero-img {
+      position: absolute;
+      inset: 0;
+      /* Foto real de Caracas con el Ávila — Unsplash / @id 1714594922696 */
+      background: url('https://images.unsplash.com/photo-1714594922696-3a27d82a2919?w=1920&auto=format&fit=crop&q=80') center/cover no-repeat;
+      will-change: transform;
+    }
+    /* Capa oscura separada del elemento animado — evita re-composición de filter en cada frame */
+    .hero-dark {
+      position: absolute;
+      inset: 0;
+      background: rgba(92,18,40,0.55);
+      z-index: 1;
+      pointer-events: none;
+    }
+    .hero-grad {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        to bottom,
+        rgba(92,18,40,0.05) 0%,
+        rgba(92,18,40,0.22) 42%,
+        rgba(92,18,40,0.78) 70%,
+        var(--carbon) 100%
+      );
+    }
+
+    /* ── Feature cards ──────────────────────────────── */
+    .feat-card {
+      background: rgba(122,21,53,0.22);
+      border: 1px solid rgba(242,240,233,0.07);
+      border-radius: 2rem;
+      padding: 2rem;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Terminal micro-UI */
+    .terminal {
+      background: rgba(10,10,10,0.85);
+      border: 1px solid rgba(240,122,90,0.18);
+      border-radius: 1rem;
+      padding: 0.85rem 1rem;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.72rem;
+      line-height: 1.6;
+      min-height: 108px;
+      overflow: hidden;
+    }
+
+    #tw-cursor {
+      display: inline-block;
+      width: 7px;
+      height: 0.85em;
+      background: var(--arcilla);
+      border-radius: 1px;
+      vertical-align: text-bottom;
+      margin-left: 2px;
+      animation: blink 1.1s step-end infinite;
+    }
+    @keyframes blink { 0%,100%{ opacity:1 } 50%{ opacity:0 } }
+    @keyframes spin  { to { transform: rotate(360deg); } }
+
+    /* Leaflet map overrides */
+    .leaflet-container img { max-width: none !important; }
+    .leaflet-container * { box-sizing: content-box; }
+    .plann-popup .leaflet-popup-content-wrapper {
+      background: #7A1535;
+      border: 1px solid rgba(240,122,90,0.35);
+      border-radius: 0.85rem;
+      color: #FFF0EA;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.65);
+    }
+    .plann-popup .leaflet-popup-tip-container { display: none; }
+    .plann-popup .leaflet-popup-content { margin: 0.85rem 1rem; }
+    .leaflet-control-zoom a {
+      background: #ffffff !important;
+      border-color: rgba(92,18,40,0.2) !important;
+      color: #5C1228 !important;
+      font-family: 'IBM Plex Mono', monospace !important;
+    }
+    .leaflet-control-zoom a:hover { background: #FFF0EA !important; }
+    .leaflet-control-attribution {
+      background: rgba(255,255,255,0.85) !important;
+      color: rgba(92,18,40,0.45) !important;
+      font-size: 0.48rem !important;
+    }
+    .leaflet-control-attribution a { color: #F07A5A !important; }
+    @media (max-width: 640px) { #plann-map { height: 340px !important; } }
+
+    /* Place stack */
+    .place-stack { position: relative; height: 84px; }
+    .place-card-item {
+      position: absolute;
+      width: 100%;
+      border-radius: 1rem;
+      padding: 0.75rem 1rem;
+      font-size: 0.78rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border: 1px solid rgba(242,240,233,0.1);
+    }
+
+    /* Stats bar */
+    .bar-track {
+      flex: 1;
+      height: 3px;
+      background: rgba(242,240,233,0.07);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      background: var(--arcilla);
+      border-radius: 2px;
+    }
+
+    /* ── Manifiesto ─────────────────────────────────── */
+    #manifiesto { position: relative; overflow: hidden; }
+    .manif-bg {
+      position: absolute;
+      inset: -25%;
+      background: url('https://images.unsplash.com/photo-1448375240586-882707db888b?w=1920&auto=format&fit=crop&q=80') center/cover no-repeat;
+      filter: brightness(0.14) saturate(0.4);
+      will-change: transform;
+    }
+
+    /* ── Protocol cards ─────────────────────────────── */
+    .proto-card {
+      border-radius: 3rem;
+      padding: 3rem 2rem;
+    }
+    @media (min-width: 768px) {
+      .proto-card { padding: 4rem 5rem; }
+    }
+
+    /* Responsive grid — CSS only, no JS */
+    .proto-inner {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 2.5rem;
+    }
+    @media (min-width: 768px) {
+      .proto-inner { grid-template-columns: 1fr 1fr; }
+    }
+
+    /* Steps */
+    .step-row { display: flex; gap: 0.85rem; align-items: flex-start; }
+    .step-num {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.65rem;
+      color: var(--arcilla);
+      border: 1px solid rgba(240,122,90,0.5);
+      border-radius: 0.35rem;
+      padding: 0.2rem 0.45rem;
+      line-height: 1;
+      flex-shrink: 0;
+      margin-top: 0.2rem;
+    }
+
+    /* ── Footer ─────────────────────────────────────── */
+    #footer {
+      background: #0C0C0C;
+      border-radius: 3rem 3rem 0 0;
+      padding: 5rem 1.5rem 3rem;
+    }
+    @media (min-width: 768px) {
+      #footer { padding: 5rem 4rem 3rem; }
+    }
+
+    /* Status pulsing dot */
+    .pulse-wrap { position: relative; display: flex; align-items: center; justify-content: center; }
+    .pulse-wrap::after {
+      content: '';
+      position: absolute;
+      inset: -4px;
+      border-radius: 50%;
+      background: #4ade80;
+      opacity: 0;
+      animation: pulse-ring 1.8s ease-out infinite;
+    }
+    @keyframes pulse-ring {
+      0%   { transform: scale(0.7); opacity: 0.6; }
+      100% { transform: scale(2);   opacity: 0; }
+    }
+
+    /* Email input */
+    .email-input {
+      flex: 1;
+      min-width: 0;
+      background: rgba(242,240,233,0.05);
+      border: 1px solid rgba(242,240,233,0.1);
+      border-radius: 9999px;
+      padding: 0.875rem 1.5rem;
+      color: var(--crema);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 0.875rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .email-input::placeholder { color: rgba(242,240,233,0.3); }
+    .email-input:focus { border-color: rgba(242,240,233,0.3); }
+
+    /* ── Modal de registro de comercio ─────────────── */
+    #biz-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(8,8,8,0.85);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      z-index: 9500;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+    #biz-overlay.active {
+      opacity: 1;
+      pointer-events: all;
+    }
+    @media (min-width: 640px) {
+      #biz-overlay { align-items: center; }
+    }
+
+    #biz-panel {
+      background: #0D0D0D;
+      border: 1px solid rgba(242,240,233,0.1);
+      border-radius: 2.5rem 2.5rem 0 0;
+      width: 100%;
+      max-width: 700px;
+      max-height: 94dvh;
+      overflow-y: auto;
+      padding: 2rem 1.5rem 3rem;
+      transform: translateY(48px);
+      transition: transform 0.42s cubic-bezier(0.34,1.1,0.64,1);
+    }
+    @media (min-width: 640px) {
+      #biz-panel {
+        border-radius: 2.5rem;
+        padding: 3rem 3.5rem;
+        max-height: 90dvh;
+      }
+    }
+    #biz-overlay.active #biz-panel { transform: translateY(0); }
+
+    #biz-panel::-webkit-scrollbar { width: 3px; }
+    #biz-panel::-webkit-scrollbar-track { background: transparent; }
+    #biz-panel::-webkit-scrollbar-thumb { background: rgba(240,122,90,0.4); border-radius: 2px; }
+
+    .biz-section-title {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.62rem;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--arcilla);
+      margin-bottom: 1rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 1px solid rgba(240,122,90,0.15);
+    }
+    .biz-label {
+      display: block;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.6rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: rgba(242,240,233,0.32);
+      margin-bottom: 0.4rem;
+    }
+    .biz-input {
+      width: 100%;
+      background: rgba(242,240,233,0.04);
+      border: 1px solid rgba(242,240,233,0.09);
+      border-radius: 0.85rem;
+      padding: 0.8rem 1.1rem;
+      color: var(--crema);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 0.875rem;
+      outline: none;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .biz-input::placeholder { color: rgba(242,240,233,0.2); }
+    .biz-input:focus {
+      border-color: rgba(240,122,90,0.45);
+      background: rgba(242,240,233,0.06);
+    }
+    .biz-2col {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1rem;
+    }
+    @media (min-width: 540px) {
+      .biz-2col { grid-template-columns: 1fr 1fr; }
+    }
+
+    /* Autocomplete de dirección */
+    .addr-dropdown {
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      right: 0;
+      background: #161616;
+      border: 1px solid rgba(242,240,233,0.12);
+      border-radius: 0.85rem;
+      z-index: 200;
+      overflow: hidden;
+      display: none;
+      box-shadow: 0 12px 40px rgba(0,0,0,0.6);
+    }
+    .addr-option {
+      padding: 0.72rem 1.1rem;
+      cursor: pointer;
+      font-size: 0.8rem;
+      color: rgba(242,240,233,0.58);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      line-height: 1.4;
+      border-bottom: 1px solid rgba(242,240,233,0.05);
+      display: flex;
+      align-items: flex-start;
+      gap: 0.5rem;
+      transition: background 0.15s, color 0.15s;
+    }
+    .addr-option:last-child { border-bottom: none; }
+    .addr-option:hover { background: rgba(240,122,90,0.1); color: var(--crema); }
+    .addr-loading {
+      padding: 0.85rem 1.1rem;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.65rem;
+      color: rgba(242,240,233,0.25);
+      letter-spacing: 0.08em;
+    }
+    .addr-noresult {
+      padding: 0.85rem 1.1rem;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.65rem;
+      color: rgba(242,240,233,0.22);
+      letter-spacing: 0.06em;
+    }
+
+    /* ── Planner section ────────────────────────────── */
+    .plan-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      padding: 0.52rem 1.05rem;
+      border-radius: 9999px;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 0.82rem;
+      font-weight: 500;
+      cursor: pointer;
+      border: 1.5px solid rgba(242,240,233,0.14);
+      background: transparent;
+      color: rgba(242,240,233,0.48);
+      transition: all 0.18s ease;
+      white-space: nowrap;
+    }
+    .plan-pill:hover {
+      border-color: rgba(242,240,233,0.35);
+      color: var(--crema);
+    }
+    .plan-pill.active {
+      background: var(--arcilla);
+      border-color: var(--arcilla);
+      color: var(--crema);
+    }
+
+    .rec-card {
+      background: rgba(92,18,40,0.9);
+      border: 1px solid rgba(242,240,233,0.08);
+      border-radius: 1.5rem;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      opacity: 0;
+    }
+    .rec-card-photo {
+      width: 100%;
+      height: 170px;
+      object-fit: cover;
+      display: block;
+      filter: brightness(0.88) saturate(0.9);
+      transition: filter 0.3s ease, transform 0.4s ease;
+    }
+    .rec-card:hover .rec-card-photo { filter: brightness(0.95) saturate(1); transform: scale(1.02); }
+    .rec-card-body {
+      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+      flex: 1;
+    }
+    .rec-divider { border: none; border-top: 1px solid rgba(242,240,233,0.06); margin: 0; }
+    .rec-contact-link {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      text-decoration: none;
+      color: rgba(242,240,233,0.45);
+      font-size: 0.78rem;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      transition: color 0.2s;
+    }
+    .rec-contact-link:hover { color: var(--crema); }
+
+    /* ═══════════════════════════════════════════════════
+       MOBILE — max 767px
+    ═══════════════════════════════════════════════════ */
+    @media (max-width: 767px) {
+
+      /* ── Hero ──────────────────────────────────────── */
+
+      /* Overline — reduce tamaño y letter-spacing para no desbordar */
+      #h-tag {
+        font-size: 0.58rem !important;
+        letter-spacing: 0.07em !important;
+      }
+
+      /* Headline — clamp corregido: en 375px da ~35px, en 320px da ~30px */
+      #h-l1 {
+        font-size: clamp(1.9rem, 9.5vw, 5rem) !important;
+        line-height: 0.95 !important;
+      }
+      #h-l2 {
+        font-size: clamp(2rem, 10vw, 5.5rem) !important;
+        line-height: 0.9 !important;
+      }
+
+      /* Subtítulo — elimina <br> forzado y reduce padding lateral del texto */
+      #h-sub br { display: none; }
+      #h-sub {
+        font-size: 0.9rem !important;
+        max-width: 100% !important;
+        margin-bottom: 1.5rem !important;
+      }
+
+      /* CTAs — pila vertical, ancho completo */
+      #h-ctas {
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 0.6rem !important;
+        margin-bottom: 1.25rem !important;
+      }
+      #h-ctas a.btn {
+        display: flex !important;
+        width: 100% !important;
+        justify-content: center !important;
+        white-space: normal !important;
+        text-align: center !important;
+      }
+
+      /* Reduce padding inferior del hero para caber mejor */
+      #hero > div {
+        padding-bottom: 3.5rem !important;
+        padding-left: 1.25rem !important;
+        padding-right: 1.25rem !important;
+      }
+
+      /* ── Secciones — reducir padding vertical ──────── */
+      #features {
+        padding-top: 3rem !important;
+        padding-bottom: 3rem !important;
+        padding-left: 1.25rem !important;
+        padding-right: 1.25rem !important;
+      }
+      #features > div:first-child { margin-bottom: 2rem !important; }
+
+      #manifiesto {
+        padding-top: 4rem !important;
+        padding-bottom: 4rem !important;
+        padding-left: 1.25rem !important;
+        padding-right: 1.25rem !important;
+      }
+      /* Quita el <br> forzado del pull quote en mobile */
+      #m-l2 br { display: none; }
+      #m-label { margin-bottom: 2rem !important; }
+
+      /* ── Protocolo ─────────────────────────────────── */
+      #protocolo > div:first-child {
+        padding-top: 3rem !important;
+        padding-bottom: 1.5rem !important;
+        padding-left: 1.25rem !important;
+        padding-right: 1.25rem !important;
+      }
+      #proto-wrap {
+        padding-left: 1rem !important;
+        padding-right: 1rem !important;
+      }
+      .proto-card {
+        border-radius: 1.75rem !important;
+        padding: 2rem 1.5rem !important;
+      }
+
+      /* ── Footer ────────────────────────────────────── */
+      #footer {
+        border-radius: 1.75rem 1.75rem 0 0 !important;
+        padding: 3rem 1.25rem 2rem !important;
+      }
+
+      /* Formulario — pila input encima, botón abajo */
+      #email-form > div {
+        flex-direction: column !important;
+        gap: 0.65rem !important;
+      }
+      #email-form .email-input {
+        width: 100% !important;
+      }
+      #email-form #submit-btn {
+        width: 100% !important;
+        justify-content: center !important;
+      }
+
+      /* Footer headline — ajuste de line-height */
+      #footer > div > div:first-child > h2 {
+        line-height: 1 !important;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- ── Noise overlay ──────────────────────────────── -->
+  <svg id="noise-overlay" xmlns="http://www.w3.org/2000/svg">
+    <filter id="n0ise" x="0" y="0">
+      <feTurbulence type="fractalNoise" baseFrequency="0.88" numOctaves="4" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+    </filter>
+    <rect width="100%" height="100%" filter="url(#n0ise)"/>
+  </svg>
+
+
+  <!-- ══════════════════════════════════════════════════
+       NAV
+  ══════════════════════════════════════════════════ -->
+  <header style="position:fixed;top:1.5rem;left:50%;transform:translateX(-50%);z-index:8000;width:calc(100% - 2rem);max-width:820px;">
+    <div id="nav-pill" style="display:flex;align-items:center;justify-content:space-between;padding:0.75rem 1.25rem;border-radius:9999px;">
+
+      <!-- Wordmark — Fredoka con sonrisa SVG bajo plann completo -->
+      <a href="#" style="text-decoration:none;display:inline-block;position:relative;font-family:'Fredoka',sans-serif;font-weight:600;font-size:1.55rem;letter-spacing:0.01em;line-height:1;padding-bottom:11px;">
+        <span style="color:#F07A5A;">pla</span><span style="color:#FFFFFF;">nn</span>
+        <svg style="position:absolute;bottom:1px;left:0;width:100%;height:8px;overflow:visible;" viewBox="0 0 100 8" preserveAspectRatio="none"><path d="M 3,2 Q 50,8 97,2" stroke="#FFFFFF" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>
+      </a>
+
+      <!-- Desktop nav links -->
+      <nav class="desktop-nav" style="gap:1.75rem;font-size:0.8rem;color:rgba(242,240,233,0.5);font-weight:500;align-items:center;">
+        <a href="#features" style="color:inherit;text-decoration:none;transition:color 0.2s" onmouseover="this.style.color='var(--crema)'" onmouseout="this.style.color='rgba(242,240,233,0.5)'">¿Cómo funciona?</a>
+        <a href="#planear" style="color:inherit;text-decoration:none;transition:color 0.2s" onmouseover="this.style.color='var(--crema)'" onmouseout="this.style.color='rgba(242,240,233,0.5)'">Planear</a>
+        <a href="#protocolo" style="color:inherit;text-decoration:none;transition:color 0.2s" onmouseover="this.style.color='var(--crema)'" onmouseout="this.style.color='rgba(242,240,233,0.5)'">Comercios</a>
+        <a href="#footer" style="color:inherit;text-decoration:none;transition:color 0.2s" onmouseover="this.style.color='var(--crema)'" onmouseout="this.style.color='rgba(242,240,233,0.5)'">El Hatillo</a>
+      </nav>
+
+      <!-- Right side: desktop CTA + mobile hamburger -->
+      <div style="display:flex;align-items:center;gap:0.75rem;">
+        <a href="#footer" class="btn btn-primary btn-sm desktop-nav" style="align-items:center;">Únete →</a>
+
+        <!-- Hamburger button (mobile only) -->
+        <button id="ham-btn" aria-label="Abrir menú" onclick="toggleMenu()" style="background:none;border:1px solid rgba(242,240,233,0.15);border-radius:0.5rem;padding:0.45rem 0.5rem;cursor:pointer;align-items:center;justify-content:center;gap:1px;flex-direction:column;">
+          <span id="ham-bars" style="display:flex;flex-direction:column;gap:4px;">
+            <span style="display:block;width:18px;height:1.5px;background:var(--crema);border-radius:1px;transition:all 0.25s;"></span>
+            <span style="display:block;width:18px;height:1.5px;background:var(--crema);border-radius:1px;transition:all 0.25s;"></span>
+            <span style="display:block;width:18px;height:1.5px;background:var(--crema);border-radius:1px;transition:all 0.25s;"></span>
+          </span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Mobile dropdown menu -->
+  <div id="mob-menu">
+    <nav>
+      <a href="#features" onclick="closeMenu()">¿Cómo funciona?</a>
+      <a href="#planear" onclick="closeMenu()">Planear</a>
+      <a href="#protocolo" onclick="closeMenu()">Comercios</a>
+      <a href="#footer" onclick="closeMenu()">El Hatillo</a>
+      <a href="#footer" onclick="closeMenu()" class="btn btn-primary" style="justify-content:center;border-radius:0.75rem;margin-top:0.25rem;">Únete →</a>
+    </nav>
+  </div>
+
+
+  <!-- ══════════════════════════════════════════════════
+       HERO
+  ══════════════════════════════════════════════════ -->
+  <section id="hero">
+    <div class="hero-img" id="hero-img"></div>
+    <div class="hero-dark"></div>
+    <div class="hero-grad"></div>
+
+    <div style="position:relative;z-index:10;height:100%;display:flex;flex-direction:column;justify-content:flex-end;padding:0 1.5rem 5rem;max-width:1200px;margin:0 auto;">
+
+      <!-- Overline -->
+      <div id="h-tag" class="f-mono" style="font-size:0.7rem;letter-spacing:0.18em;text-transform:uppercase;color:var(--arcilla);margin-bottom:1.25rem;opacity:0;">
+        ◈ &nbsp;Hyper Local Intelligence &nbsp;·&nbsp; El Hatillo, Caracas
+      </div>
+
+      <!-- Headline — beneficio directo, 3 segundos -->
+      <h1 style="margin-bottom:1.5rem;">
+        <span id="h-l1" class="wordmark" style="display:block;font-size:clamp(4rem,11vw,9rem);letter-spacing:-0.015em;line-height:0.93;opacity:0;">
+          Sabe a dónde ir
+        </span>
+        <span id="h-l2" class="f-cormorant" style="display:block;font-style:italic;font-size:clamp(4.2rem,11.5vw,9.5rem);letter-spacing:-0.02em;line-height:0.88;color:var(--crema);opacity:0;">
+          en Caracas.
+        </span>
+      </h1>
+
+      <!-- Subtext -->
+      <p id="h-sub" class="f-jakarta" style="font-size:clamp(0.95rem,1.8vw,1.15rem);color:rgba(242,240,233,0.58);max-width:500px;line-height:1.65;margin-bottom:2rem;opacity:0;">
+        Tráfico, parking, precios y ambiente —<br>todo antes de salir de casa.
+      </p>
+
+      <!-- Dual CTA -->
+      <div id="h-ctas" style="display:flex;flex-wrap:wrap;gap:0.75rem;margin-bottom:2rem;opacity:0;">
+        <a href="#footer" class="btn btn-primary">Quiero descubrir Caracas →</a>
+        <button onclick="openBizModal()" class="btn btn-outline">Quiero afiliar mi negocio →</button>
+      </div>
+
+      <!-- Badge -->
+      <div id="h-badge" class="f-mono" style="font-size:0.65rem;letter-spacing:0.2em;text-transform:uppercase;color:rgba(242,240,233,0.22);opacity:0;">
+        · Lanzando en El Hatillo · 2026 ·
+      </div>
+    </div>
+  </section>
+
+
+  <!-- ══════════════════════════════════════════════════
+       CARACTERÍSTICAS
+  ══════════════════════════════════════════════════ -->
+  <section id="features" style="padding:6rem 1.5rem;max-width:1200px;margin:0 auto;">
+
+    <div style="margin-bottom:3.5rem;">
+      <p id="f-label" class="f-mono" style="font-size:0.7rem;letter-spacing:0.18em;text-transform:uppercase;color:var(--arcilla);margin-bottom:0.75rem;opacity:0;">
+        ◈ &nbsp;Propuesta de valor
+      </p>
+      <h2 id="f-title" class="wordmark" style="font-size:clamp(2.5rem,5vw,4rem);letter-spacing:-0.02em;line-height:1.1;opacity:0;">
+        Tres beneficiarios.<br>
+        <span class="f-cormorant" style="font-style:italic;font-weight:500;color:rgba(242,240,233,0.38);">Una inteligencia.</span>
+      </h2>
+    </div>
+
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1.25rem;">
+
+      <!-- ── Card 1: HLI ── -->
+      <div class="feat-card f-card" style="opacity:0;">
+        <div class="terminal" style="margin-bottom:0.5rem;">
+          <div style="color:rgba(240,122,90,0.6);margin-bottom:0.3rem;">◈ plann://hli/hatillo/demo</div>
+          <div id="tw-output" style="color:rgba(242,240,233,0.72);white-space:pre-wrap;"></div><span id="tw-cursor"></span>
+        </div>
+        <p class="f-mono" style="font-size:0.55rem;color:rgba(242,240,233,0.2);letter-spacing:0.05em;margin-bottom:1rem;">Vista simulada · el feed en vivo se activa en el lanzamiento</p>
+        <div class="f-mono" style="font-size:0.65rem;letter-spacing:0.18em;text-transform:uppercase;color:var(--arcilla);margin-bottom:0.5rem;">01 / HLI</div>
+        <h3 class="f-jakarta" style="font-weight:700;font-size:1.25rem;line-height:1.25;margin-bottom:0.75rem;">Data que nadie<br>más tiene</h3>
+        <p style="color:rgba(242,240,233,0.45);font-size:0.85rem;line-height:1.65;margin-top:auto;">
+          Tráfico por hora, parking por cuadra, tendencias por zona. Granularidad extrema. Lo que Google Maps ni sueña tener.
+        </p>
+      </div>
+
+      <!-- ── Card 2: Consumidores ── -->
+      <div class="feat-card f-card" style="opacity:0;">
+        <div style="margin-bottom:1.5rem;">
+          <div class="f-mono" style="font-size:0.65rem;color:rgba(242,240,233,0.28);margin-bottom:0.6rem;letter-spacing:0.1em;">◈ Cerca de ti ahora</div>
+          <div class="place-stack" id="place-stack">
+            <div class="place-card-item" id="pc0" style="background:rgba(122,21,53,0.75);z-index:3;">
+              <div>
+                <div class="f-jakarta" style="font-weight:600;font-size:0.82rem;">La Estancia</div>
+                <div class="f-mono" style="font-size:0.65rem;color:rgba(242,240,233,0.38);margin-top:0.15rem;">tráfico ALTO · espera 18 min</div>
+              </div>
+              <span class="f-mono" style="font-size:0.72rem;color:var(--arcilla);">★ 4.8</span>
+            </div>
+            <div class="place-card-item" id="pc1" style="background:rgba(122,21,53,0.5);z-index:2;transform:translateY(-5px) scale(0.97);">
+              <div>
+                <div class="f-jakarta" style="font-weight:600;font-size:0.82rem;">El Hatillo Café</div>
+                <div class="f-mono" style="font-size:0.65rem;color:rgba(242,240,233,0.38);margin-top:0.15rem;">abierto · parking cerca</div>
+              </div>
+              <span class="f-mono" style="font-size:0.72rem;color:var(--arcilla);">★ 4.6</span>
+            </div>
+            <div class="place-card-item" id="pc2" style="background:rgba(122,21,53,0.3);z-index:1;transform:translateY(-10px) scale(0.94);">
+              <div>
+                <div class="f-jakarta" style="font-weight:600;font-size:0.82rem;">La Guairita</div>
+                <div class="f-mono" style="font-size:0.65rem;color:rgba(242,240,233,0.38);margin-top:0.15rem;">tendencia ↑ · concurrido</div>
+              </div>
+              <span class="f-mono" style="font-size:0.72rem;color:var(--arcilla);">★ 4.7</span>
+            </div>
+          </div>
+        </div>
+        <p class="f-mono" style="font-size:0.55rem;color:rgba(242,240,233,0.2);letter-spacing:0.05em;margin-top:-1rem;margin-bottom:1rem;">Ejemplos ilustrativos · la data real se activa en el lanzamiento</p>
+        <div class="f-mono" style="font-size:0.65rem;letter-spacing:0.18em;text-transform:uppercase;color:var(--arcilla);margin-bottom:0.5rem;">02 / Consumidores</div>
+        <h3 class="f-jakarta" style="font-weight:700;font-size:1.25rem;line-height:1.25;margin-bottom:0.75rem;">Descubre qué<br>hay hoy</h3>
+        <p style="color:rgba(242,240,233,0.45);font-size:0.85rem;line-height:1.65;margin-top:auto;">
+          Precios, horarios, ambiente, tráfico y reseñas reales. Todo lo que necesitas antes de salir de casa.
+        </p>
+      </div>
+
+      <!-- ── Card 3: Comercios — copy honesto ── -->
+      <div class="feat-card f-card" style="opacity:0;">
+        <!-- Mini visual: visibilidad, no dashboards -->
+        <div style="margin-bottom:1.5rem;background:rgba(10,10,10,0.7);border:1px solid rgba(242,240,233,0.06);border-radius:1rem;padding:0.85rem 1rem;min-height:108px;display:flex;flex-direction:column;justify-content:space-between;">
+          <div>
+            <div class="f-mono" style="font-size:0.65rem;color:rgba(242,240,233,0.3);margin-bottom:0.6rem;letter-spacing:0.08em;">◈ El Hatillo Café · aparece cuando buscan</div>
+            <div style="display:flex;flex-direction:column;gap:0.45rem;">
+              <div style="display:flex;align-items:center;gap:0.6rem;">
+                <div style="width:8px;height:8px;border-radius:50%;background:#4ade80;flex-shrink:0;"></div>
+                <span class="f-mono" style="font-size:0.68rem;color:rgba(242,240,233,0.55);">visible en "cafés cercanos"</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:0.6rem;">
+                <div style="width:8px;height:8px;border-radius:50%;background:#4ade80;flex-shrink:0;"></div>
+                <span class="f-mono" style="font-size:0.68rem;color:rgba(242,240,233,0.55);">visible en "abierto ahora · El Hatillo"</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:0.6rem;">
+                <div style="width:8px;height:8px;border-radius:50%;background:var(--arcilla);flex-shrink:0;opacity:0.5;"></div>
+                <span class="f-mono" style="font-size:0.68rem;color:rgba(242,240,233,0.3);">inteligencia de mercado · próximamente</span>
+              </div>
+            </div>
+          </div>
+          <div style="display:flex;justify-content:space-between;margin-top:0.75rem;" class="f-mono">
+            <span style="font-size:0.6rem;color:rgba(242,240,233,0.22);">afiliación gratuita</span>
+            <span style="font-size:0.6rem;color:var(--arcilla);">El Hatillo · 2026</span>
+          </div>
+        </div>
+        <div class="f-mono" style="font-size:0.65rem;letter-spacing:0.18em;text-transform:uppercase;color:var(--arcilla);margin-bottom:0.5rem;">03 / Comercios</div>
+        <h3 class="f-jakarta" style="font-weight:700;font-size:1.25rem;line-height:1.25;margin-bottom:0.75rem;">Tu local, visible<br>cuando importa</h3>
+        <p style="color:rgba(242,240,233,0.45);font-size:0.85rem;line-height:1.65;margin-top:auto;">
+          Apareces cuando la gente busca en tu zona. Gratis. El QR en tu local convierte clientes en usuarios — y usuarios en data.
+        </p>
+      </div>
+
+    </div>
+  </section>
+
+
+  <!-- ══════════════════════════════════════════════════
+       PLANEADOR — Demo interactivo
+  ══════════════════════════════════════════════════ -->
+  <section id="planear" style="padding:7rem 1.5rem;background:#5C1228;position:relative;overflow:hidden;">
+
+    <div style="position:absolute;inset:0;background:radial-gradient(ellipse at 50% 0%,rgba(122,21,53,0.35) 0%,transparent 65%);pointer-events:none;"></div>
+
+    <div style="position:relative;z-index:10;max-width:860px;margin:0 auto;">
+
+      <!-- Header -->
+      <div style="margin-bottom:3rem;">
+        <p id="pl-label" class="f-mono" style="font-size:0.7rem;letter-spacing:0.18em;text-transform:uppercase;color:var(--arcilla);margin-bottom:0.75rem;opacity:0;">◈ &nbsp;Demo — Crea tu plan</p>
+        <h2 id="pl-title" class="wordmark" style="font-size:clamp(2.2rem,5vw,3.8rem);letter-spacing:-0.02em;line-height:1.05;margin-bottom:0.75rem;opacity:0;">
+          ¿A dónde vas hoy<br>
+          <span class="f-cormorant" style="font-style:italic;font-weight:400;color:rgba(242,240,233,0.35);">en El Hatillo?</span>
+        </h2>
+        <p id="pl-sub" style="color:rgba(242,240,233,0.4);font-size:0.88rem;max-width:460px;line-height:1.7;opacity:0;">
+          Dinos qué necesitas. PLANN cruza tus preferencias con la data en tiempo real y arma tu plan.
+        </p>
+      </div>
+
+      <!-- Buscador NLP -->
+      <div style="margin-bottom:1.25rem;">
+        <div style="position:relative;">
+          <span style="position:absolute;left:1.2rem;top:50%;transform:translateY(-50%);color:rgba(242,240,233,0.22);font-size:0.95rem;pointer-events:none;line-height:1;">◎</span>
+          <input id="pl-search" type="text" class="biz-input"
+            placeholder="Ej: quiero salir a caminar un rato yo solo…"
+            style="padding-left:2.7rem;padding-right:1.2rem;border-radius:1rem;font-size:0.9rem;"
+            autocomplete="off" />
+        </div>
+        <!-- Lo que PLANN entendió -->
+        <div id="pl-understood" style="display:none;margin-top:0.75rem;display:flex;flex-wrap:wrap;gap:0.4rem;align-items:center;">
+          <span class="f-mono" style="font-size:0.58rem;letter-spacing:0.12em;text-transform:uppercase;color:rgba(242,240,233,0.28);margin-right:0.2rem;">PLANN entendió →</span>
+          <div id="pl-tags" style="display:flex;flex-wrap:wrap;gap:0.35rem;"></div>
+        </div>
+      </div>
+
+      <!-- Filtros -->
+      <div id="plan-filters" style="display:flex;flex-direction:column;gap:1.75rem;margin-bottom:2.5rem;">
+
+        <div>
+          <p class="biz-label" style="margin-bottom:0.65rem;">¿Qué quieres hacer?</p>
+          <div style="display:flex;flex-wrap:wrap;gap:0.5rem;">
+            <button class="plan-pill" data-group="cat" data-val="comer">🍽 Comer</button>
+            <button class="plan-pill" data-group="cat" data-val="tomar">☕ Tomar algo</button>
+            <button class="plan-pill" data-group="cat" data-val="comprar">🛍 Comprar</button>
+            <button class="plan-pill" data-group="cat" data-val="pasear">🌿 Pasear</button>
+            <button class="plan-pill" data-group="cat" data-val="noche">🎵 Salir de noche</button>
+          </div>
+        </div>
+
+        <div>
+          <p class="biz-label" style="margin-bottom:0.65rem;">¿Con quién vas?</p>
+          <div style="display:flex;flex-wrap:wrap;gap:0.5rem;">
+            <button class="plan-pill" data-group="who" data-val="solo">Solo/a</button>
+            <button class="plan-pill" data-group="who" data-val="pareja">En pareja</button>
+            <button class="plan-pill" data-group="who" data-val="familia">Con familia</button>
+            <button class="plan-pill" data-group="who" data-val="amigos">Con amigos</button>
+          </div>
+        </div>
+
+        <div>
+          <p class="biz-label" style="margin-bottom:0.65rem;">Presupuesto</p>
+          <div style="display:flex;flex-wrap:wrap;gap:0.5rem;">
+            <button class="plan-pill" data-group="budget" data-val="economico">$ Económico</button>
+            <button class="plan-pill" data-group="budget" data-val="moderado">$$ Moderado</button>
+            <button class="plan-pill" data-group="budget" data-val="premium">$$$ Premium</button>
+          </div>
+        </div>
+
+        <div>
+          <p class="biz-label" style="margin-bottom:0.65rem;">¿Cuándo?</p>
+          <div style="display:flex;flex-wrap:wrap;gap:0.5rem;">
+            <button class="plan-pill" data-group="when" data-val="manana">Esta mañana</button>
+            <button class="plan-pill" data-group="when" data-val="tarde">Esta tarde</button>
+            <button class="plan-pill" data-group="when" data-val="noche">Esta noche</button>
+            <button class="plan-pill" data-group="when" data-val="finde">Este fin de semana</button>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Botón -->
+      <button id="plan-btn" onclick="crearPlan()" class="btn btn-primary" style="font-size:0.95rem;padding:1rem 2.5rem;">
+        Crear mi plan →
+      </button>
+
+      <!-- Resultados -->
+      <div id="plan-results" style="display:none;margin-top:3.5rem;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem;flex-wrap:wrap;gap:0.75rem;">
+          <p id="pl-res-label" class="f-mono" style="font-size:0.65rem;letter-spacing:0.15em;text-transform:uppercase;color:var(--arcilla);">◈ Tu plan para hoy en El Hatillo</p>
+          <button onclick="resetPlan()" class="f-mono" style="background:none;border:none;cursor:pointer;font-size:0.65rem;color:rgba(242,240,233,0.28);letter-spacing:0.1em;text-transform:uppercase;transition:color 0.2s;" onmouseover="this.style.color='rgba(242,240,233,0.65)'" onmouseout="this.style.color='rgba(242,240,233,0.28)'">← Cambiar filtros</button>
+        </div>
+        <div id="plan-cards" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:1rem;"></div>
+        <p class="f-mono" style="font-size:0.6rem;color:rgba(242,240,233,0.15);letter-spacing:0.08em;margin-top:1.5rem;text-align:center;">Data simulada · En la app real verás información en tiempo real</p>
+      </div>
+
+    </div>
+  </section>
+
+
+  <!-- ══════════════════════════════════════════════════
+       MANIFIESTO
+  ══════════════════════════════════════════════════ -->
+  <section id="manifiesto" style="padding:8rem 1.5rem;background:var(--musgo);">
+    <div class="manif-bg" id="manif-bg"></div>
+
+    <div style="position:relative;z-index:10;max-width:900px;margin:0 auto;">
+      <p id="m-label" class="f-mono" style="font-size:0.7rem;letter-spacing:0.18em;text-transform:uppercase;color:var(--arcilla);margin-bottom:3rem;opacity:0;">
+        ◈ &nbsp;Por qué PLANN existe
+      </p>
+
+      <div style="margin-bottom:3.5rem;">
+        <p id="m-l1" class="f-jakarta" style="font-weight:700;font-size:clamp(1.2rem,2.8vw,2rem);color:rgba(242,240,233,0.28);letter-spacing:-0.02em;margin-bottom:0.5rem;opacity:0;">
+          Google Maps sabe que El Hatillo existe.
+        </p>
+        <p id="m-l2" class="f-cormorant" style="font-style:italic;font-size:clamp(1.6rem,4vw,3rem);color:var(--crema);letter-spacing:-0.02em;line-height:1.2;opacity:0;">
+          PLANN sabe que los domingos a las 11am<br>hay 40 minutos de espera en La Estancia.
+        </p>
+      </div>
+
+      <div id="m-sub" style="border-left:2px solid var(--arcilla);padding-left:1.5rem;max-width:520px;opacity:0;">
+        <p class="f-mono" style="font-size:0.65rem;letter-spacing:0.18em;text-transform:uppercase;color:var(--arcilla);margin-bottom:0.6rem;">Hyper Local Intelligence</p>
+        <p style="color:rgba(242,240,233,0.52);font-size:0.875rem;line-height:1.7;">
+          Recolección de data con granularidad extrema: tráfico por hora, disponibilidad en tiempo real,
+          estacionamiento por cuadra, tendencias por zona y momento. Data local profunda donde los grandes
+          jugadores solo tienen data superficial.
+        </p>
+      </div>
+
+      <!-- Comparación de capacidades — Google Maps vs. PLANN -->
+      <div id="m-compare" style="margin-top:3.5rem;max-width:640px;opacity:0;">
+        <div style="background:rgba(10,10,10,0.28);border:1px solid rgba(242,240,233,0.1);border-radius:1.5rem;padding:1.75rem 1.5rem;overflow-x:auto;">
+          <div style="display:grid;grid-template-columns:1fr auto auto;gap:0 1.25rem;min-width:420px;">
+
+            <div></div>
+            <div class="f-mono" style="font-size:0.58rem;letter-spacing:0.1em;text-transform:uppercase;color:rgba(242,240,233,0.35);text-align:center;padding-bottom:0.75rem;">Google Maps</div>
+            <div class="f-mono" style="font-size:0.58rem;letter-spacing:0.1em;text-transform:uppercase;color:var(--arcilla);text-align:center;padding-bottom:0.75rem;">PLANN</div>
+
+            <div class="f-jakarta" style="font-size:0.82rem;color:rgba(242,240,233,0.6);align-self:center;padding:0.65rem 0;border-top:1px solid rgba(242,240,233,0.08);">Ubicación y horarios básicos</div>
+            <div style="text-align:center;align-self:center;padding:0.65rem 0;border-top:1px solid rgba(242,240,233,0.08);color:#4ade80;font-size:0.9rem;">✓</div>
+            <div style="text-align:center;align-self:center;padding:0.65rem 0;border-top:1px solid rgba(242,240,233,0.08);color:#4ade80;font-size:0.9rem;">✓</div>
+
+            <div class="f-jakarta" style="font-size:0.82rem;color:rgba(242,240,233,0.6);align-self:center;padding:0.65rem 0;border-top:1px solid rgba(242,240,233,0.08);">Tráfico y afluencia en tiempo real, por zona</div>
+            <div style="text-align:center;align-self:center;padding:0.65rem 0;border-top:1px solid rgba(242,240,233,0.08);color:rgba(242,240,233,0.18);font-size:0.9rem;">✕</div>
+            <div style="text-align:center;align-self:center;padding:0.65rem 0;border-top:1px solid rgba(242,240,233,0.08);color:#4ade80;font-size:0.9rem;">✓</div>
+
+            <div class="f-jakarta" style="font-size:0.82rem;color:rgba(242,240,233,0.6);align-self:center;padding:0.65rem 0;border-top:1px solid rgba(242,240,233,0.08);">Parking disponible, por cuadra</div>
+            <div style="text-align:center;align-self:center;padding:0.65rem 0;border-top:1px solid rgba(242,240,233,0.08);color:rgba(242,240,233,0.18);font-size:0.9rem;">✕</div>
+            <div style="text-align:center;align-self:center;padding:0.65rem 0;border-top:1px solid rgba(242,240,233,0.08);color:#4ade80;font-size:0.9rem;">✓</div>
+
+            <div class="f-jakarta" style="font-size:0.82rem;color:rgba(242,240,233,0.6);align-self:center;padding:0.65rem 0;border-top:1px solid rgba(242,240,233,0.08);">Precios reales y actualizados por local</div>
+            <div style="text-align:center;align-self:center;padding:0.65rem 0;border-top:1px solid rgba(242,240,233,0.08);color:rgba(242,240,233,0.18);font-size:0.9rem;">✕</div>
+            <div style="text-align:center;align-self:center;padding:0.65rem 0;border-top:1px solid rgba(242,240,233,0.08);color:#4ade80;font-size:0.9rem;">✓</div>
+
+            <div class="f-jakarta" style="font-size:0.82rem;color:rgba(242,240,233,0.6);align-self:center;padding:0.65rem 0;border-top:1px solid rgba(242,240,233,0.08);">Beneficios exclusivos al visitar</div>
+            <div style="text-align:center;align-self:center;padding:0.65rem 0;border-top:1px solid rgba(242,240,233,0.08);color:rgba(242,240,233,0.18);font-size:0.9rem;">✕</div>
+            <div style="text-align:center;align-self:center;padding:0.65rem 0;border-top:1px solid rgba(242,240,233,0.08);color:#4ade80;font-size:0.9rem;">✓</div>
+
+            <div class="f-jakarta" style="font-size:0.82rem;color:rgba(242,240,233,0.6);align-self:center;padding:0.65rem 0;border-top:1px solid rgba(242,240,233,0.08);">Enfoque hiperlocal, barrio por barrio</div>
+            <div style="text-align:center;align-self:center;padding:0.65rem 0;border-top:1px solid rgba(242,240,233,0.08);color:rgba(242,240,233,0.18);font-size:0.9rem;">✕</div>
+            <div style="text-align:center;align-self:center;padding:0.65rem 0;border-top:1px solid rgba(242,240,233,0.08);color:#4ade80;font-size:0.9rem;">✓</div>
+
+          </div>
+        </div>
+        <p class="f-mono" style="font-size:0.58rem;color:rgba(242,240,233,0.22);letter-spacing:0.05em;margin-top:0.85rem;line-height:1.6;">
+          Comparación de capacidades de producto · No representa cobertura geográfica ni datos de uso actuales
+        </p>
+      </div>
+    </div>
+  </section>
+
+
+  <!-- ══════════════════════════════════════════════════
+       PROTOCOLO / CÓMO FUNCIONA
+  ══════════════════════════════════════════════════ -->
+  <section id="protocolo" style="background:var(--carbon);padding-bottom:6rem;">
+
+    <div style="padding:5rem 1.5rem 3rem;max-width:1200px;margin:0 auto;">
+      <p id="p-label" class="f-mono" style="font-size:0.7rem;letter-spacing:0.18em;text-transform:uppercase;color:var(--arcilla);margin-bottom:0.75rem;opacity:0;">
+        ◈ &nbsp;Cómo funciona
+      </p>
+      <h2 id="p-title" class="wordmark" style="font-size:clamp(2rem,4vw,3.5rem);letter-spacing:-0.02em;line-height:1.1;opacity:0;">
+        Un ecosistema.<br>
+        <span class="f-cormorant" style="font-style:italic;font-weight:400;color:rgba(242,240,233,0.32);">Tres audiencias.</span>
+      </h2>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:1rem;padding:0 1.5rem;max-width:1200px;margin:0 auto;" id="proto-wrap">
+
+      <!-- Card A: Consumidores -->
+      <div class="proto-card p-card" style="background:var(--musgo);opacity:0;">
+        <div class="proto-inner">
+          <div>
+            <span class="f-mono" style="font-size:0.65rem;letter-spacing:0.18em;text-transform:uppercase;color:var(--arcilla);">01 / Consumidores</span>
+            <h3 class="wordmark" style="font-size:clamp(1.8rem,3.5vw,2.8rem);letter-spacing:-0.02em;line-height:1.1;margin-top:0.6rem;margin-bottom:0.75rem;">
+              Antes de salir,<br>
+              <span class="f-cormorant" style="font-style:italic;font-weight:400;color:rgba(242,240,233,0.55);">ya sabes todo.</span>
+            </h3>
+            <p style="color:rgba(242,240,233,0.5);font-size:0.875rem;line-height:1.65;max-width:380px;">
+              Descarga, busca por zona y momento. No más llegar a un local cerrado, sin parking, o a hacer una hora de fila.
+            </p>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:0.85rem;">
+            <div class="step-row"><span class="step-num">01</span><div><div class="f-jakarta" style="font-weight:600;font-size:0.875rem;">Descarga PLANN</div><div style="color:rgba(242,240,233,0.38);font-size:0.78rem;margin-top:0.2rem;">Disponible pronto · iOS y Android</div></div></div>
+            <div class="step-row"><span class="step-num">02</span><div><div class="f-jakarta" style="font-weight:600;font-size:0.875rem;">Busca por zona y momento</div><div style="color:rgba(242,240,233,0.38);font-size:0.78rem;margin-top:0.2rem;">¿Qué hay ahora en El Hatillo?</div></div></div>
+            <div class="step-row"><span class="step-num">03</span><div><div class="f-jakarta" style="font-weight:600;font-size:0.875rem;">Filtra lo que importa</div><div style="color:rgba(242,240,233,0.38);font-size:0.78rem;margin-top:0.2rem;">Precio, parking, afluencia, ambiente</div></div></div>
+            <div class="step-row"><span class="step-num">04</span><div><div class="f-jakarta" style="font-weight:600;font-size:0.875rem;">Vive Caracas</div><div style="color:rgba(242,240,233,0.38);font-size:0.78rem;margin-top:0.2rem;">Con contexto real, no adivinanzas</div></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card B: Comercios — copy honesto (solo visibilidad al lanzamiento) -->
+      <div class="proto-card p-card" style="background:#1E120A;opacity:0;">
+        <div class="proto-inner">
+          <div>
+            <span class="f-mono" style="font-size:0.65rem;letter-spacing:0.18em;text-transform:uppercase;color:var(--arcilla);">02 / Comercios Afiliados</span>
+            <h3 class="wordmark" style="font-size:clamp(1.8rem,3.5vw,2.8rem);letter-spacing:-0.02em;line-height:1.1;margin-top:0.6rem;margin-bottom:0.75rem;">
+              Tu local, visible<br>
+              <span class="f-cormorant" style="font-style:italic;font-weight:400;color:rgba(242,240,233,0.55);">cuando buscan.</span>
+            </h3>
+            <p style="color:rgba(242,240,233,0.5);font-size:0.875rem;line-height:1.65;max-width:380px;">
+              Afíliate gratis. Tu local aparece cuando los usuarios buscan en El Hatillo. Tú propones el beneficio para tus clientes — PLANN hace el resto.
+            </p>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:0.85rem;">
+            <div class="step-row"><span class="step-num">01</span><div><div class="f-jakarta" style="font-weight:600;font-size:0.875rem;">Afíliate gratis</div><div style="color:rgba(242,240,233,0.38);font-size:0.78rem;margin-top:0.2rem;">Sin costo inicial · acuerdo de afiliación</div></div></div>
+            <div class="step-row"><span class="step-num">02</span><div><div class="f-jakarta" style="font-weight:600;font-size:0.875rem;">Coloca el QR en tu local</div><div style="color:rgba(242,240,233,0.38);font-size:0.78rem;margin-top:0.2rem;">Mesas, mostradores, bolsas — donde lo vean</div></div></div>
+            <div class="step-row"><span class="step-num">03</span><div><div class="f-jakarta" style="font-weight:600;font-size:0.875rem;">Apareces cuando buscan</div><div style="color:rgba(242,240,233,0.38);font-size:0.78rem;margin-top:0.2rem;">Visibilidad inmediata en tu zona</div></div></div>
+            <div class="step-row"><span class="step-num">04</span><div><div class="f-jakarta" style="font-weight:600;font-size:0.875rem;">Propón un beneficio para tus clientes</div><div style="color:rgba(242,240,233,0.38);font-size:0.78rem;margin-top:0.2rem;">Un café de cortesía, un descuento en hora muerta — tú decides</div></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card C: La Ciudad -->
+      <div class="proto-card p-card" style="background:#5C1228;opacity:0;">
+        <div class="proto-inner">
+          <div>
+            <span class="f-mono" style="font-size:0.65rem;letter-spacing:0.18em;text-transform:uppercase;color:var(--arcilla);">03 / La Ciudad</span>
+            <h3 class="wordmark" style="font-size:clamp(1.8rem,3.5vw,2.8rem);letter-spacing:-0.02em;line-height:1.1;margin-top:0.6rem;margin-bottom:0.75rem;">
+              El Hatillo primero.<br>
+              <span class="f-cormorant" style="font-style:italic;font-weight:400;color:rgba(242,240,233,0.55);">Caracas después.</span>
+            </h3>
+            <p style="color:rgba(242,240,233,0.5);font-size:0.875rem;line-height:1.65;max-width:380px;">
+              Lanzamiento hiperenfocado. Afiliación puerta a puerta. Crecimiento orgánico desde el epicentro hasta toda la ciudad.
+            </p>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:0.85rem;">
+            <div class="step-row"><span class="step-num">01</span><div><div class="f-jakarta" style="font-weight:600;font-size:0.875rem;">El Hatillo · 2026</div><div style="color:rgba(242,240,233,0.38);font-size:0.78rem;margin-top:0.2rem;">Epicentro de lanzamiento</div></div></div>
+            <div class="step-row"><span class="step-num">02</span><div><div class="f-jakarta" style="font-weight:600;font-size:0.875rem;">QR → usuarios → data → más comercios</div><div style="color:rgba(242,240,233,0.38);font-size:0.78rem;margin-top:0.2rem;">Flywheel orgánico sin inversión en ads</div></div></div>
+            <div class="step-row"><span class="step-num">03</span><div><div class="f-jakarta" style="font-weight:600;font-size:0.875rem;">Turismo local activado</div><div style="color:rgba(242,240,233,0.38);font-size:0.78rem;margin-top:0.2rem;">Caracas descubierta zona por zona</div></div></div>
+            <div class="step-row"><span class="step-num">04</span><div><div class="f-jakarta" style="font-weight:600;font-size:0.875rem;">Caracas completa</div><div style="color:rgba(242,240,233,0.38);font-size:0.78rem;margin-top:0.2rem;">Expansión con HLI probado en El Hatillo</div></div></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+
+  <!-- ══════════════════════════════════════════════════
+       MAPA
+  ══════════════════════════════════════════════════ -->
+  <section id="mapa" style="padding:6rem 1.5rem 5rem;background:#7A1535;position:relative;">
+    <div style="max-width:1100px;margin:0 auto;">
+
+      <!-- Header -->
+      <div style="text-align:center;margin-bottom:2.75rem;">
+        <p id="map-label" class="f-mono" style="font-size:0.65rem;letter-spacing:0.2em;text-transform:uppercase;color:var(--arcilla);margin-bottom:0.75rem;">◈ &nbsp;Explorar El Hatillo</p>
+        <h2 id="map-title" class="f-jakarta" style="font-size:clamp(2rem,5vw,3rem);font-weight:800;letter-spacing:-0.02em;color:var(--crema);line-height:1.1;">
+          El Hatillo,<br>
+          <span class="f-cormorant" style="font-style:italic;font-weight:400;color:rgba(242,240,233,0.38);">en el mapa.</span>
+        </h2>
+        <p id="map-sub" style="color:rgba(242,240,233,0.32);font-size:0.875rem;font-family:'Plus Jakarta Sans',sans-serif;margin-top:0.85rem;max-width:440px;margin-left:auto;margin-right:auto;line-height:1.6;">
+          Todos los comercios marcados. Elige una ruta prediseñada o haz clic en cualquier lugar para ver sus detalles.
+        </p>
+      </div>
+
+      <!-- Rutas prediseñadas (construidas por JS) -->
+      <div id="route-pills" style="display:flex;gap:0.5rem;flex-wrap:wrap;justify-content:center;margin-bottom:1.5rem;min-height:2.5rem;"></div>
+
+      <!-- Mapa (wrapper para border-radius sin interferir con Leaflet) -->
+      <div style="border-radius:1.5rem;overflow:hidden;border:1px solid rgba(240,122,90,0.15);">
+        <div id="plann-map" style="height:480px;"></div>
+      </div>
+
+      <!-- Nota -->
+      <p class="f-mono" style="text-align:center;font-size:0.5rem;color:rgba(242,240,233,0.1);letter-spacing:0.08em;margin-top:0.65rem;">Ubicaciones aproximadas · La app real usará GPS en tiempo real</p>
+
+      <!-- Panel de ruta seleccionada -->
+      <div id="route-detail" style="display:none;margin-top:1.75rem;"></div>
+
+    </div>
+  </section>
+
+
+  <!-- ══════════════════════════════════════════════════
+       FOOTER
+  ══════════════════════════════════════════════════ -->
+  <footer id="footer">
+    <div style="max-width:1200px;margin:0 auto;">
+
+      <!-- Email capture -->
+      <div style="text-align:center;margin-bottom:5rem;">
+        <p class="f-mono" style="font-size:0.7rem;letter-spacing:0.18em;text-transform:uppercase;color:var(--arcilla);margin-bottom:1rem;">◈ &nbsp;Únete</p>
+        <h2 class="wordmark" style="font-size:clamp(2.8rem,7vw,5.5rem);letter-spacing:-0.02em;line-height:0.95;margin-bottom:0.75rem;">
+          Sé el primero<br>
+          <span class="f-cormorant" style="font-style:italic;font-weight:400;color:rgba(242,240,233,0.3);">en descubrir.</span>
+        </h2>
+        <p style="color:rgba(242,240,233,0.38);font-size:0.875rem;margin-bottom:2rem;font-family:'Plus Jakarta Sans',sans-serif;">
+          Te avisamos cuando PLANN lance en El Hatillo.
+        </p>
+
+        <form id="email-form" style="display:flex;flex-direction:column;gap:0.75rem;max-width:440px;margin:0 auto 1rem;">
+          <div style="display:flex;flex-wrap:wrap;gap:0.75rem;">
+            <input type="email" id="email-in" name="email" class="email-input" placeholder="tu@email.com" required autocomplete="email" />
+            <button type="submit" id="submit-btn" class="btn btn-primary" style="flex-shrink:0;">
+              <span id="btn-text">Quiero saber →</span>
+            </button>
+          </div>
+        </form>
+        <p id="form-ok"  style="font-family:'IBM Plex Mono',monospace;font-size:0.72rem;color:var(--arcilla);display:none;letter-spacing:0.05em;">✓ Anotado. Te escribimos cuando lancemos.</p>
+        <p id="form-err" style="font-family:'IBM Plex Mono',monospace;font-size:0.72rem;color:#e55;display:none;letter-spacing:0.05em;">✕ Algo salió mal — escríbenos a contacto@plann.app</p>
+
+        <div style="margin-top:1.5rem;">
+          <a href="mailto:contacto@plann.app" style="font-family:'IBM Plex Mono',monospace;font-size:0.72rem;color:rgba(242,240,233,0.25);text-decoration:none;letter-spacing:0.08em;transition:color 0.2s;"
+             onmouseover="this.style.color='var(--arcilla)'" onmouseout="this.style.color='rgba(242,240,233,0.25)'">
+            ¿Tienes un comercio en El Hatillo? → Escríbenos
+          </a>
+        </div>
+      </div>
+
+      <!-- Bottom bar -->
+      <div style="border-top:1px solid rgba(242,240,233,0.06);padding-top:2rem;display:flex;flex-direction:column;gap:1.5rem;">
+
+        <div style="display:flex;flex-direction:column;gap:1.5rem;align-items:flex-start;">
+
+          <!-- Wordmark large — Fredoka con sonrisa SVG bajo plann completo -->
+          <div>
+            <div style="display:inline-block;position:relative;font-family:'Fredoka',sans-serif;font-weight:600;font-size:3.5rem;letter-spacing:0.01em;line-height:1;padding-bottom:22px;">
+              <span style="color:#F07A5A;">pla</span><span style="color:#FFFFFF;">nn</span>
+              <svg style="position:absolute;bottom:3px;left:0;width:100%;height:14px;overflow:visible;" viewBox="0 0 100 14" preserveAspectRatio="none"><path d="M 3,3 Q 50,13 97,3" stroke="#FFFFFF" stroke-width="2.8" fill="none" stroke-linecap="round"/></svg>
+            </div>
+            <p class="f-mono" style="font-size:0.6rem;letter-spacing:0.2em;text-transform:uppercase;color:rgba(255,240,234,0.22);margin-top:1.2rem;">
+              Discovery Local · Caracas
+            </p>
+          </div>
+
+          <!-- Status + links -->
+          <div style="display:flex;flex-direction:column;gap:1rem;width:100%;">
+            <div style="display:inline-flex;align-items:center;gap:0.65rem;padding:0.5rem 1rem;border-radius:9999px;border:1px solid rgba(242,240,233,0.07);width:fit-content;">
+              <div class="pulse-wrap">
+                <div style="width:8px;height:8px;border-radius:50%;background:#4ade80;position:relative;z-index:1;"></div>
+              </div>
+              <span class="f-mono" style="font-size:0.65rem;color:rgba(242,240,233,0.4);letter-spacing:0.08em;">Lanzando en El Hatillo · 2026</span>
+            </div>
+
+            <nav style="display:flex;flex-wrap:wrap;gap:1.25rem;">
+              <a href="mailto:contacto@plann.app" class="f-mono" style="font-size:0.7rem;color:rgba(242,240,233,0.25);text-decoration:none;letter-spacing:0.06em;transition:color 0.2s;" onmouseover="this.style.color='rgba(242,240,233,0.6)'" onmouseout="this.style.color='rgba(242,240,233,0.25)'">contacto@plann.app</a>
+              <a href="#" class="f-mono" style="font-size:0.7rem;color:rgba(242,240,233,0.25);text-decoration:none;letter-spacing:0.06em;transition:color 0.2s;" onmouseover="this.style.color='rgba(242,240,233,0.6)'" onmouseout="this.style.color='rgba(242,240,233,0.25)'">Privacidad</a>
+            </nav>
+          </div>
+        </div>
+
+        <p class="f-mono" style="font-size:0.6rem;color:rgba(242,240,233,0.15);letter-spacing:0.08em;">
+          © 2026 PLANN · Caracas, Venezuela
+        </p>
+      </div>
+
+    </div>
+  </footer>
+
+
+  <!-- ══════════════════════════════════════════════════
+       MODAL — Registro de Comercio
+  ══════════════════════════════════════════════════ -->
+  <div id="biz-overlay" role="dialog" aria-modal="true" aria-labelledby="biz-title">
+
+    <div id="biz-panel">
+
+      <!-- Header del modal -->
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:2rem;">
+        <div>
+          <p class="f-mono" style="font-size:0.65rem;letter-spacing:0.18em;text-transform:uppercase;color:var(--arcilla);margin-bottom:0.5rem;">◈ &nbsp;Afiliación gratuita · El Hatillo</p>
+          <h2 id="biz-title" class="wordmark" style="font-size:clamp(1.8rem,5vw,2.6rem);letter-spacing:-0.02em;line-height:1.05;">
+            Afilia tu comercio
+          </h2>
+          <p style="color:rgba(242,240,233,0.38);font-size:0.82rem;margin-top:0.5rem;font-family:'Plus Jakarta Sans',sans-serif;line-height:1.55;">
+            Sin costo. Te contactamos antes del lanzamiento para coordinar todo.
+          </p>
+        </div>
+        <button onclick="closeBizModal()" aria-label="Cerrar" style="background:rgba(242,240,233,0.06);border:1px solid rgba(242,240,233,0.1);border-radius:0.65rem;width:36px;height:36px;cursor:pointer;color:rgba(242,240,233,0.5);font-size:1.1rem;flex-shrink:0;margin-left:1rem;transition:background 0.2s,color 0.2s;display:flex;align-items:center;justify-content:center;"
+          onmouseover="this.style.background='rgba(242,240,233,0.12)';this.style.color='var(--crema)'"
+          onmouseout="this.style.background='rgba(242,240,233,0.06)';this.style.color='rgba(242,240,233,0.5)'">✕</button>
+      </div>
+
+      <!-- Pantalla de confirmación (oculta hasta el envío exitoso) -->
+      <div id="biz-success" style="display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:3rem 1rem;min-height:340px;">
+        <div class="pulse-wrap" style="margin-bottom:2.5rem;">
+          <div style="width:12px;height:12px;border-radius:50%;background:#4ade80;position:relative;z-index:1;"></div>
+        </div>
+        <p class="f-mono" style="font-size:0.65rem;letter-spacing:0.22em;text-transform:uppercase;color:var(--arcilla);margin-bottom:1.5rem;">◈ &nbsp;Afiliación confirmada</p>
+        <h2 id="biz-success-h" class="wordmark" style="font-size:clamp(2rem,6vw,3.2rem);letter-spacing:-0.02em;line-height:1;margin-bottom:1rem;opacity:0;">
+          Bienvenido a PL<span class="a-anchor">A</span>NN.
+        </h2>
+        <p id="biz-success-p" class="f-cormorant" style="font-style:italic;font-size:clamp(1.3rem,4vw,2rem);color:rgba(242,240,233,0.6);line-height:1.3;max-width:420px;margin-bottom:2.5rem;opacity:0;">
+          Tu local ya es parte<br>del mapa de Caracas.
+        </p>
+        <button onclick="closeBizModal()" id="biz-success-btn" class="btn btn-outline" style="opacity:0;">
+          Cerrar
+        </button>
+      </div>
+
+      <form id="biz-form" style="display:flex;flex-direction:column;gap:2rem;">
+
+        <!-- ── SECCIÓN 1: Datos personales ── -->
+        <div>
+          <p class="biz-section-title">01 / Tus datos personales</p>
+          <div style="display:flex;flex-direction:column;gap:1rem;">
+
+            <div class="biz-2col">
+              <div>
+                <label class="biz-label" for="biz-nombre">Nombre *</label>
+                <input id="biz-nombre" name="nombre" type="text" class="biz-input" placeholder="Tu nombre" required />
+              </div>
+              <div>
+                <label class="biz-label" for="biz-apellido">Apellido *</label>
+                <input id="biz-apellido" name="apellido" type="text" class="biz-input" placeholder="Tu apellido" required />
+              </div>
+            </div>
+
+            <div class="biz-2col">
+              <div>
+                <label class="biz-label" for="biz-email">Correo electrónico *</label>
+                <input id="biz-email" name="email_contacto" type="email" class="biz-input" placeholder="tu@correo.com" required />
+              </div>
+              <div>
+                <label class="biz-label" for="biz-wa">WhatsApp / Teléfono *</label>
+                <input id="biz-wa" name="whatsapp" type="tel" class="biz-input" placeholder="+58 412 000 0000" required autocomplete="tel" />
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- ── SECCIÓN 2: Datos del comercio ── -->
+        <div>
+          <p class="biz-section-title">02 / Datos de tu comercio</p>
+          <div style="display:flex;flex-direction:column;gap:1rem;">
+
+            <div class="biz-2col">
+              <div>
+                <label class="biz-label" for="biz-comercio">Nombre del comercio *</label>
+                <input id="biz-comercio" name="nombre_comercio" type="text" class="biz-input" placeholder="El nombre de tu local" required />
+              </div>
+              <div style="display:flex;flex-direction:column;gap:0.5rem;">
+                <label class="biz-label" for="biz-tipo">Tipo de negocio *</label>
+                <select id="biz-tipo" name="tipo_negocio" class="biz-input" required style="cursor:pointer;appearance:none;-webkit-appearance:none;background-image:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='rgba(242,240,233,0.3)' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E\");background-repeat:no-repeat;background-position:right 1rem center;">
+                  <option value="" disabled selected style="background:#0D0D0D;">Selecciona una categoría</option>
+                  <option value="restaurante" style="background:#0D0D0D;">Restaurante</option>
+                  <option value="cafeteria" style="background:#0D0D0D;">Cafetería / panadería</option>
+                  <option value="bar" style="background:#0D0D0D;">Bar / lounge</option>
+                  <option value="tienda" style="background:#0D0D0D;">Tienda / retail</option>
+                  <option value="servicio" style="background:#0D0D0D;">Servicio (salud, belleza, etc.)</option>
+                  <option value="entretenimiento" style="background:#0D0D0D;">Entretenimiento / ocio</option>
+                  <option value="otro" style="background:#0D0D0D;">Otro</option>
+                </select>
+                <input id="biz-tipo-otro" name="tipo_otro" type="text" class="biz-input" placeholder="Describe tu tipo de negocio..." style="display:none;" />
+              </div>
+            </div>
+
+            <div style="position:relative;">
+              <label class="biz-label" for="biz-dir">Dirección / zona *</label>
+              <input id="biz-dir" name="direccion" type="text" class="biz-input" placeholder="Escribe tu dirección en Caracas..." autocomplete="off" required />
+              <div id="biz-dir-dropdown" class="addr-dropdown"></div>
+            </div>
+
+            <div class="biz-2col">
+              <div>
+                <label class="biz-label" for="biz-horario">Horario de atención *</label>
+                <input id="biz-horario" name="horario" type="text" class="biz-input" placeholder="Ej: Lun–Dom 8am–8pm" required />
+              </div>
+              <div>
+                <label class="biz-label" for="biz-ig">Instagram (opcional)</label>
+                <input id="biz-ig" name="instagram" type="text" class="biz-input" placeholder="@tu.local" />
+              </div>
+            </div>
+
+            <div>
+              <label class="biz-label" for="biz-beneficio">¿Qué beneficio ofrecerías a tus clientes vía PLANN? (opcional)</label>
+              <textarea id="biz-beneficio" name="beneficio" class="biz-input" placeholder="Ej: Un café de cortesía los martes. Un 10% de descuento en hora muerta. Tú decides." rows="3" style="resize:vertical;border-radius:1rem;line-height:1.55;"></textarea>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- ── Submit ── -->
+        <div>
+          <button type="submit" id="biz-submit" class="btn btn-primary" style="width:100%;justify-content:center;font-size:0.95rem;padding:1rem 2rem;">
+            <span id="biz-btn-text">Enviar solicitud de afiliación →</span>
+          </button>
+          <p style="text-align:center;font-family:'IBM Plex Mono',monospace;font-size:0.6rem;color:rgba(242,240,233,0.2);margin-top:0.75rem;letter-spacing:0.05em;">
+            Sin costo ni compromiso. Te escribimos antes del lanzamiento.
+          </p>
+          <p id="biz-ok"  style="font-family:'IBM Plex Mono',monospace;font-size:0.72rem;color:var(--arcilla);display:none;letter-spacing:0.05em;text-align:center;margin-top:0.75rem;">✓ Recibido. Te contactamos pronto.</p>
+          <p id="biz-err" style="font-family:'IBM Plex Mono',monospace;font-size:0.72rem;color:#e55;display:none;letter-spacing:0.05em;text-align:center;margin-top:0.75rem;">✕ Algo salió mal — escríbenos a contacto@plann.app</p>
+        </div>
+
+      </form>
+    </div>
+  </div>
+
+
+  <!-- ══════════════════════════════════════════════════
+       SCRIPTS
+  ══════════════════════════════════════════════════ -->
+  <script>
+    gsap.registerPlugin(ScrollTrigger);
+
+    // ── Modal de registro de comercio ────────────────
+    function openBizModal() {
+      document.getElementById('biz-overlay').classList.add('active');
+      document.body.style.overflow = 'hidden';
+      closeMenu();
+    }
+    function closeBizModal() {
+      document.getElementById('biz-overlay').classList.remove('active');
+      document.body.style.overflow = '';
+      // Restaurar estado inicial tras animación de cierre
+      setTimeout(() => {
+        const header = document.querySelector('#biz-panel > div:first-child');
+        if (header) header.style.display = '';
+        document.getElementById('biz-form').style.display = '';
+        document.getElementById('biz-success').style.display = 'none';
+        document.getElementById('biz-success-h').style.opacity   = '0';
+        document.getElementById('biz-success-p').style.opacity   = '0';
+        document.getElementById('biz-success-btn').style.opacity = '0';
+      }, 400);
+    }
+    document.getElementById('biz-overlay').addEventListener('click', function(e) {
+      if (e.target === this) closeBizModal();
+    });
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape') closeBizModal();
+    });
+
+    // ── Tipo de negocio — campo "Otro" ───────────────
+    (function() {
+      const sel   = document.getElementById('biz-tipo');
+      const otro  = document.getElementById('biz-tipo-otro');
+      sel.addEventListener('change', function() {
+        const show = this.value === 'otro';
+        otro.style.display  = show ? 'block' : 'none';
+        otro.required       = show;
+        if (!show) otro.value = '';
+        if (show) otro.focus();
+      });
+    })();
+
+    // ── Autocompletador de dirección (Nominatim / Caracas) ─
+    (function() {
+      const inp  = document.getElementById('biz-dir');
+      const drop = document.getElementById('biz-dir-dropdown');
+      // Bounding box de Caracas: W, N, E, S
+      const VIEWBOX = '-67.07,10.56,-66.72,10.38';
+      let timer;
+
+      function showDrop(html) {
+        drop.innerHTML = html;
+        drop.style.display = 'block';
+      }
+      function hideDrop() {
+        drop.style.display = 'none';
+        drop.innerHTML = '';
+      }
+
+      inp.addEventListener('input', function() {
+        clearTimeout(timer);
+        const q = this.value.trim();
+        if (q.length < 3) { hideDrop(); return; }
+
+        showDrop('<div class="addr-loading">◈ &nbsp;Buscando...</div>');
+
+        timer = setTimeout(async () => {
+          try {
+            const url = 'https://nominatim.openstreetmap.org/search?'
+              + 'format=json&limit=7&countrycodes=ve'
+              + '&viewbox=' + VIEWBOX + '&bounded=1'
+              + '&accept-language=es'
+              + '&q=' + encodeURIComponent(q + ' Caracas');
+
+            const res  = await fetch(url);
+            const data = await res.json();
+
+            if (!data.length) {
+              showDrop('<div class="addr-noresult">Sin resultados en Caracas. Intenta con otra búsqueda.</div>');
+              return;
+            }
+
+            const items = data.map(r => {
+              // Limpiar el display_name: quitar ", Venezuela" y partes redundantes
+              const label = r.display_name
+                .replace(/, Venezuela$/, '')
+                .replace(/, Distrito Capital$/, '')
+                .replace(/, Capital District$/, '');
+              return `<div class="addr-option" data-val="${label.replace(/"/g,'&quot;')}">
+                <span style="color:var(--arcilla);flex-shrink:0;margin-top:0.05rem;font-size:0.65rem;">◈</span>
+                <span>${label}</span>
+              </div>`;
+            }).join('');
+
+            showDrop(items);
+
+            drop.querySelectorAll('.addr-option').forEach(el => {
+              el.addEventListener('click', () => {
+                inp.value = el.dataset.val;
+                hideDrop();
+              });
+            });
+
+          } catch(_) {
+            hideDrop();
+          }
+        }, 420);
+      });
+
+      // Cerrar al hacer clic fuera
+      document.addEventListener('click', function(e) {
+        if (!inp.contains(e.target) && !drop.contains(e.target)) hideDrop();
+      });
+
+      // Navegar con teclado
+      inp.addEventListener('keydown', function(e) {
+        const opts = drop.querySelectorAll('.addr-option');
+        if (!opts.length) return;
+        const active = drop.querySelector('.addr-option.kbd-focus');
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          const next = active ? active.nextElementSibling : opts[0];
+          if (active) active.classList.remove('kbd-focus');
+          if (next) { next.classList.add('kbd-focus'); next.style.background='rgba(240,122,90,0.15)'; }
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          const prev = active ? active.previousElementSibling : opts[opts.length-1];
+          if (active) active.classList.remove('kbd-focus');
+          if (prev) { prev.classList.add('kbd-focus'); prev.style.background='rgba(240,122,90,0.15)'; }
+        } else if (e.key === 'Enter' && active) {
+          e.preventDefault();
+          inp.value = active.dataset.val;
+          hideDrop();
+        } else if (e.key === 'Enter') {
+          // Evita que Enter envíe el formulario mientras el dropdown está abierto sin selección
+          e.preventDefault();
+          hideDrop();
+        } else if (e.key === 'Escape') {
+          hideDrop();
+        }
+      });
+    })();
+
+    // ── Campo teléfono — prefijo +58 automático con formato 3-3-4 ─
+    (function() {
+      const wa     = document.getElementById('biz-wa');
+      const PREFIX = '+58 ';
+
+      function formatDigits(digits) {
+        digits = digits.slice(0, 10);
+        const p1 = digits.slice(0, 3), p2 = digits.slice(3, 6), p3 = digits.slice(6, 10);
+        return [p1, p2, p3].filter(Boolean).join(' ');
+      }
+
+      function enforce() {
+        const raw    = wa.value.startsWith(PREFIX) ? wa.value.slice(PREFIX.length) : wa.value.replace(/^\+?58\s?/, '');
+        const digits = raw.replace(/[^0-9]/g, '');
+        wa.value = PREFIX + formatDigits(digits);
+      }
+
+      wa.addEventListener('focus', function() {
+        if (!this.value.startsWith(PREFIX)) this.value = PREFIX;
+        const len = this.value.length;
+        this.setSelectionRange(len, len);
+      });
+
+      wa.addEventListener('input', enforce);
+
+      wa.addEventListener('keydown', function(e) {
+        const start = this.selectionStart;
+        const end   = this.selectionEnd;
+        if ((e.key === 'Backspace' || e.key === 'Delete') && start <= PREFIX.length && end <= PREFIX.length) {
+          e.preventDefault();
+        }
+      });
+
+      wa.addEventListener('click', function() {
+        if (this.selectionStart < PREFIX.length) {
+          this.setSelectionRange(PREFIX.length, PREFIX.length);
+        }
+      });
+    })();
+
+    // ── Formulario de afiliación — Web3Forms ─────────
+    document.getElementById('biz-form').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      const btn    = document.getElementById('biz-submit');
+      const btnTxt = document.getElementById('biz-btn-text');
+      const ok     = document.getElementById('biz-ok');
+      const err    = document.getElementById('biz-err');
+
+      btnTxt.textContent = 'Enviando...';
+      btn.disabled = true;
+      ok.style.display = err.style.display = 'none';
+
+      const fd = new FormData(this);
+      const g  = k => (fd.get(k) || '').trim();
+      const tipo = g('tipo_negocio') === 'otro' ? g('tipo_otro') : g('tipo_negocio');
+
+      const payload = {
+        access_key: 'cfe3fb03-a720-47e1-9f92-1babae486b58',
+        subject: 'Solicitud de afiliación PLANN — ' + g('nombre_comercio'),
+        from_name: 'PLANN Afiliaciones',
+        nombre:          g('nombre') + ' ' + g('apellido'),
+        correo:          g('email_contacto'),
+        whatsapp:        g('whatsapp'),
+        comercio:        g('nombre_comercio'),
+        tipo:            tipo,
+        direccion:       g('direccion'),
+        horario:         g('horario'),
+        instagram:       g('instagram') || '—',
+        beneficio:       g('beneficio') || '—',
+      };
+
+      try {
+        const resp = await fetch('https://api.web3forms.com/submit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await resp.json();
+
+        if (data.success) {
+          // Ocultar header y formulario, mostrar pantalla de confirmación
+          document.querySelector('#biz-panel > div:first-child').style.display = 'none';
+          document.getElementById('biz-form').style.display = 'none';
+          const sc = document.getElementById('biz-success');
+          sc.style.display = 'flex';
+          gsap.fromTo('#biz-success-h',   { opacity:0, y:24 }, { opacity:1, y:0, duration:0.75, ease:'power3.out', delay:0.1 });
+          gsap.fromTo('#biz-success-p',   { opacity:0, y:18 }, { opacity:1, y:0, duration:0.75, ease:'power3.out', delay:0.35 });
+          gsap.fromTo('#biz-success-btn', { opacity:0 },        { opacity:1,      duration:0.5,                    delay:0.75 });
+          // Resetear formulario en background
+          this.reset();
+          document.getElementById('biz-tipo-otro').style.display = 'none';
+          document.getElementById('biz-wa').value = '';
+        } else {
+          err.style.display = 'block';
+        }
+      } catch(_) {
+        err.style.display = 'block';
+      }
+
+      btnTxt.textContent = 'Enviar solicitud de afiliación →';
+      btn.disabled = false;
+    });
+
+    // ── Mobile menu ───────────────────────────────────
+    function toggleMenu() {
+      document.getElementById('mob-menu').classList.toggle('open');
+    }
+    function closeMenu() {
+      document.getElementById('mob-menu').classList.remove('open');
+    }
+    document.addEventListener('click', function(e) {
+      const menu = document.getElementById('mob-menu');
+      const btn  = document.getElementById('ham-btn');
+      if (menu.classList.contains('open') && !menu.contains(e.target) && !btn.contains(e.target)) {
+        closeMenu();
+      }
+    });
+
+    // ── Nav scroll blur ───────────────────────────────
+    const navPill  = document.getElementById('nav-pill');
+    const noiseEl  = document.getElementById('noise-overlay');
+    let   noiseTmr = null;
+    window.addEventListener('scroll', () => {
+      navPill.classList.toggle('scrolled', window.scrollY > 55);
+      // Ocultar noise overlay durante scroll (evita re-render SVG feTurbulence cada frame)
+      noiseEl.style.opacity = '0';
+      clearTimeout(noiseTmr);
+      noiseTmr = setTimeout(() => { noiseEl.style.opacity = '0.045'; }, 160);
+    }, { passive: true });
+
+    // ── Hero entrance ─────────────────────────────────
+    const heroTl = gsap.timeline({ delay: 0.2 });
+    heroTl
+      .fromTo('#h-tag',  { opacity:0, y:12 }, { opacity:1, y:0, duration:0.6, ease:'power3.out' })
+      .fromTo('#h-l1',   { opacity:0, y:70 }, { opacity:1, y:0, duration:0.85,ease:'power3.out' }, '-=0.3')
+      .fromTo('#h-l2',   { opacity:0, y:70 }, { opacity:1, y:0, duration:0.9, ease:'power3.out' }, '-=0.65')
+      .fromTo('#h-sub',  { opacity:0, y:20 }, { opacity:1, y:0, duration:0.65,ease:'power3.out' }, '-=0.45')
+      .fromTo('#h-ctas', { opacity:0, y:18 }, { opacity:1, y:0, duration:0.55,ease:'power3.out' }, '-=0.35')
+      .fromTo('#h-badge',{ opacity:0 },        { opacity:1,      duration:0.5  },                  '-=0.2');
+
+    // Hero parallax
+    gsap.to('#hero-img', {
+      yPercent: 22, ease: 'none',
+      scrollTrigger: { trigger:'#hero', start:'top top', end:'bottom top', scrub:1.5 }
+    });
+
+    // ── Features ──────────────────────────────────────
+    gsap.fromTo('#f-label', { opacity:0, y:10 }, {
+      opacity:1, y:0, duration:0.5, ease:'power3.out',
+      scrollTrigger: { trigger:'#features', start:'top 80%' }
+    });
+    gsap.fromTo('#f-title', { opacity:0, y:30 }, {
+      opacity:1, y:0, duration:0.75, ease:'power3.out', delay:0.1,
+      scrollTrigger: { trigger:'#features', start:'top 80%' }
+    });
+    gsap.fromTo('.f-card', { opacity:0, y:45 }, {
+      opacity:1, y:0, duration:0.7, ease:'power3.out', stagger:0.1,
+      scrollTrigger: { trigger:'.f-card', start:'top 85%' }
+    });
+
+    // ── Typewriter (HLI card) ─────────────────────────
+    const twLines = [
+      '> zona: El Hatillo norte',
+      '> tráfico: ALTO ▲',
+      '> parking: 3 cuadras norte',
+      '> wait_time: 18 min',
+      '> tendencia: ↑ +34% vs dom.',
+    ];
+    let twLine = 0, twChar = 0;
+    const twOut = document.getElementById('tw-output');
+    let twRunning = false;
+
+    function twTick() {
+      if (twLine >= twLines.length) {
+        setTimeout(() => { twLine=0; twChar=0; twOut.textContent=''; twTick(); }, 2200);
+        return;
+      }
+      const ln = twLines[twLine];
+      if (twChar === 0 && twLine > 0) twOut.textContent += '\n';
+      if (twChar < ln.length) {
+        twOut.textContent += ln[twChar++];
+        setTimeout(twTick, 32);
+      } else {
+        twLine++; twChar = 0;
+        setTimeout(twTick, 280);
+      }
+    }
+
+    ScrollTrigger.create({
+      trigger: '#features', start: 'top 72%', once: true,
+      onEnter: () => { if (!twRunning) { twRunning = true; twTick(); } }
+    });
+
+    // ── Place card shuffler ───────────────────────────
+    const places = [
+      { name:'La Estancia',     meta:'tráfico ALTO · espera 18 min', rating:'★ 4.8' },
+      { name:'El Hatillo Café', meta:'abierto · parking cerca',       rating:'★ 4.6' },
+      { name:'La Guairita',     meta:'tendencia ↑ · concurrido',      rating:'★ 4.7' },
+      { name:'Café L\'Attico',  meta:'poco tráfico · abierto',        rating:'★ 4.5' },
+    ];
+    let pIdx = 0;
+    const pCards = ['pc0','pc1','pc2'].map(id => document.getElementById(id));
+    const depthCfg = [
+      { y:'0px',   scale:1,    z:3, bg:'rgba(122,21,53,0.82)' },
+      { y:'-5px',  scale:0.97, z:2, bg:'rgba(122,21,53,0.52)' },
+      { y:'-10px', scale:0.94, z:1, bg:'rgba(122,21,53,0.30)' },
+    ];
+
+    function shufflePlaces() {
+      pIdx = (pIdx + 1) % places.length;
+      pCards.forEach((card, i) => {
+        const p = places[(pIdx + i) % places.length];
+        const d = depthCfg[i];
+        card.querySelector('.f-jakarta').textContent = p.name;
+        card.querySelector('.f-mono').textContent    = p.meta;
+        card.querySelector('[style*="color:var(--arcilla)"]').textContent = p.rating;
+        gsap.to(card, { y:d.y, scale:d.scale, zIndex:d.z, background:d.bg, duration:0.65, ease:'back.out(1.4)' });
+      });
+    }
+    setInterval(shufflePlaces, 2800);
+
+    // ── Manifiesto ────────────────────────────────────
+    gsap.to('#manif-bg', {
+      yPercent: -12, ease: 'none',
+      scrollTrigger: { trigger:'#manifiesto', start:'top bottom', end:'bottom top', scrub:1.5 }
+    });
+    gsap.fromTo('#m-label', { opacity:0 }, {
+      opacity:1, duration:0.5,
+      scrollTrigger: { trigger:'#manifiesto', start:'top 78%' }
+    });
+    gsap.fromTo(['#m-l1','#m-l2'], { opacity:0, y:28 }, {
+      opacity:1, y:0, duration:0.85, ease:'power3.out', stagger:0.18,
+      scrollTrigger: { trigger:'#manifiesto', start:'top 75%' }
+    });
+    gsap.fromTo('#m-sub', { opacity:0, y:20 }, {
+      opacity:1, y:0, duration:0.7, ease:'power3.out', delay:0.25,
+      scrollTrigger: { trigger:'#m-sub', start:'top 85%' }
+    });
+    gsap.fromTo('#m-compare', { opacity:0, y:24 }, {
+      opacity:1, y:0, duration:0.7, ease:'power3.out',
+      scrollTrigger: { trigger:'#m-compare', start:'top 88%' }
+    });
+
+    // ── Protocolo ─────────────────────────────────────
+    gsap.fromTo('#p-label', { opacity:0 }, {
+      opacity:1, duration:0.5,
+      scrollTrigger: { trigger:'#protocolo', start:'top 80%' }
+    });
+    gsap.fromTo('#p-title', { opacity:0, y:28 }, {
+      opacity:1, y:0, duration:0.75, ease:'power3.out', delay:0.12,
+      scrollTrigger: { trigger:'#protocolo', start:'top 80%' }
+    });
+    gsap.fromTo('.p-card', { opacity:0, y:50 }, {
+      opacity:1, y:0, duration:0.8, ease:'power3.out', stagger:0.14,
+      scrollTrigger: { trigger:'#proto-wrap', start:'top 82%' }
+    });
+
+    // ── Planeador ────────────────────────────────────
+    const PLANN_PLACES = [
+      {
+        name: 'El Cine',
+        tag: 'Fusión · Sushi · Internacional',
+        zone: 'Calle Comercio, El Hatillo',
+        photo: 'https://degusta-pictures.b-cdn.net/5_727_r_0.jpg?v=85',
+        instagram: '@cinerestaurant',
+        phone: '+58 424 213 0102',
+        status: 'abierto', traffic: 'alto', trafficColor: '#f59e0b', wait: '20 min',
+        rating: 4.6, parking: false,
+        prices: [
+          { item: 'Rolls de sushi', price: '$8 – $18' },
+          { item: 'Platos principales', price: '$14 – $28' },
+          { item: 'Cócteles', price: '$6 – $12' },
+          { item: 'Postres', price: '$5 – $9' },
+        ],
+        cats: ['comer','noche'], who: ['pareja','amigos','solo'], budget: ['premium'], when: ['tarde','noche','finde'],
+        desc: 'El más popular del Hatillo. Fusión, sushi y cocina internacional con más de 800 reseñas.',
+      },
+      {
+        name: 'Copa Hatillana',
+        tag: 'Desayuno · Pizzería',
+        zone: 'Frente a la Plaza Bolívar, El Hatillo',
+        photo: 'https://degusta-pic-sq.b-cdn.net/pix_5_102988_82625_651704333a1e4.jpg',
+        instagram: '@copahatillana_delivery',
+        phone: '+58 212 310 4338',
+        status: 'abierto', traffic: 'medio', trafficColor: '#60a5fa', wait: '10 min',
+        rating: 4.7, parking: false,
+        prices: [
+          { item: 'Desayuno criollo', price: '$4 – $8' },
+          { item: 'Pizza personal', price: '$6 – $12' },
+          { item: 'Milanesa de pollo', price: '$10 – $15' },
+          { item: 'Bebidas', price: '$2 – $4' },
+        ],
+        cats: ['comer'], who: ['familia','amigos','solo','pareja'], budget: ['moderado'], when: ['manana','tarde','finde'],
+        desc: 'Desayuno criollo, pizza y milanesas. El favorito del barrio por su sabor casero y buen precio.',
+      },
+      {
+        name: 'Dulces Criollos',
+        tag: 'Pastelería · Cafetería',
+        zone: 'Calle La Paz, frente a la Plaza, El Hatillo',
+        photo: 'https://degusta-pictures.b-cdn.net/5_805_r_0.jpg?v=85',
+        instagram: '@dulcescriolloselhatillo',
+        phone: '+58 212 961 3198',
+        status: 'abierto', traffic: 'medio', trafficColor: '#60a5fa', wait: '5 min',
+        rating: 4.8, parking: false,
+        prices: [
+          { item: 'Café / té', price: '$1.50 – $3' },
+          { item: 'Tortas y postres', price: '$3 – $7' },
+          { item: 'Desayuno / arepa', price: '$3 – $6' },
+          { item: 'Helados', price: '$2 – $4' },
+        ],
+        cats: ['tomar','comer','pasear'], who: ['familia','solo','pareja','amigos'], budget: ['economico'], when: ['manana','tarde','finde'],
+        desc: 'Referencia de la repostería criolla desde 1991. Marquesa, quesillo y postres que huelen a Venezuela.',
+      },
+      {
+        name: 'Tata Ristorante',
+        tag: 'Italiana · Pastas frescas',
+        zone: 'La Casona, Calle Bolívar, El Hatillo',
+        photo: 'https://degusta-pictures.b-cdn.net/5_710_p_0.jpg?v=85',
+        instagram: '@trattoriaaltata',
+        phone: '+58 412 999 5279',
+        status: 'abierto', traffic: 'medio', trafficColor: '#60a5fa', wait: '15 min',
+        rating: 4.6, parking: false,
+        prices: [
+          { item: 'Pastas frescas', price: '$12 – $20' },
+          { item: 'Risotto', price: '$14 – $22' },
+          { item: 'Vitello tonnato', price: '$10 – $16' },
+          { item: 'Postres italianos', price: '$5 – $9' },
+        ],
+        cats: ['comer'], who: ['pareja','amigos','familia'], budget: ['premium'], when: ['tarde','noche','finde'],
+        desc: 'Pastas frescas, risottos y clásicos italianos en La Casona. Cocina cálida con atención muy personal.',
+      },
+      {
+        name: 'Belle Vue',
+        tag: 'Parrilla · Venezolana',
+        zone: 'Sector Cantarrana, El Hatillo',
+        photo: 'https://degusta-pic-sq.b-cdn.net/pix_5_835_82625_6625b0691b747.jpg',
+        instagram: '@bellevuecaracas',
+        phone: '+58 212 963 4446',
+        status: 'abierto', traffic: 'medio', trafficColor: '#60a5fa', wait: '10 min',
+        rating: 4.8, parking: true,
+        prices: [
+          { item: 'Parrilla completa', price: '$18 – $35' },
+          { item: 'Queso de mano', price: '$5 – $7' },
+          { item: 'Ensalada de palmito', price: '$7 – $10' },
+          { item: 'Postres caseros', price: '$4 – $6' },
+        ],
+        cats: ['comer'], who: ['familia','pareja','amigos'], budget: ['premium'], when: ['tarde','noche','finde'],
+        desc: 'Más de 40 años de parrilla venezolana. Cortes al carbón, entradas criollas y ambiente familiar.',
+      },
+      {
+        name: 'Nanto',
+        tag: 'Japonés · Bar · Sushi',
+        zone: 'Calle Bolívar Las Marías, El Hatillo',
+        photo: 'https://degusta-pictures.b-cdn.net/5_103558_r_0.jpg?v=85',
+        instagram: '@nanto.rest',
+        phone: null,
+        status: 'abierto', traffic: 'bajo', trafficColor: '#4ade80', wait: 'sin espera',
+        rating: 5.0, parking: true,
+        prices: [
+          { item: 'Sushi / rolls', price: '$12 – $22' },
+          { item: 'Platos calientes', price: '$16 – $30' },
+          { item: 'Cócteles orientales', price: '$7 – $14' },
+          { item: 'Menú degustación', price: '$35 p/p' },
+        ],
+        cats: ['comer','noche'], who: ['pareja','amigos','solo'], budget: ['premium'], when: ['tarde','noche','finde'],
+        desc: 'Restaurante & bar japonés con calificación perfecta. Ambiente íntimo y cocina de autor asiática.',
+      },
+      {
+        name: 'Montmartre',
+        tag: 'Francesa · Gourmet',
+        zone: 'Calle Buena Vista, El Hatillo',
+        photo: 'https://degusta-pictures.b-cdn.net/5_103444_r_0.jpg?v=85',
+        instagram: '@montmartrecuisine',
+        phone: null,
+        status: 'abierto', traffic: 'bajo', trafficColor: '#4ade80', wait: 'sin espera',
+        rating: 5.0, parking: false,
+        prices: [
+          { item: 'Entradas francesas', price: '$8 – $16' },
+          { item: 'Platos principales', price: '$18 – $38' },
+          { item: 'Vinos seleccionados', price: '$9 – $22' },
+          { item: 'Postres de autor', price: '$6 – $10' },
+        ],
+        cats: ['comer','noche'], who: ['pareja','amigos'], budget: ['premium'], when: ['tarde','noche','finde'],
+        desc: 'Calificación perfecta. Cocina francesa clásica en casa colonial con fachada roja. Reservación recomendada.',
+      },
+      {
+        name: 'El Escondite',
+        tag: 'Gourmet · Chef Table',
+        zone: 'Calle Bolívar Casa 33, El Hatillo',
+        photo: 'https://degusta-pictures.b-cdn.net/5_100329_r_0.jpg?v=85',
+        instagram: '@elesconditeccs',
+        phone: null,
+        status: 'abierto', traffic: 'bajo', trafficColor: '#4ade80', wait: 'solo reservas',
+        rating: 4.8, parking: false,
+        prices: [
+          { item: 'Menú temático (16 pax)', price: '$30 – $55 p/p' },
+          { item: 'Maridaje de vinos', price: '$15 – $25' },
+          { item: 'Eventos privados', price: 'Consultar' },
+        ],
+        cats: ['comer'], who: ['pareja','amigos'], budget: ['premium'], when: ['noche','finde'],
+        desc: 'La casa más bella del Hatillo. 16 puestos, menú temático rotativo. Reservación obligatoria.',
+      },
+      {
+        name: 'La Muralla Gourmet',
+        tag: 'Food Hall · Italiana · Sushi',
+        zone: 'Av. El Progreso, El Hatillo',
+        photo: 'https://degusta-pictures.b-cdn.net/5_102787_r_0.jpg?v=85',
+        instagram: '@lamurallagourmet',
+        phone: null,
+        status: 'abierto', traffic: 'medio', trafficColor: '#60a5fa', wait: '10 min',
+        rating: 4.3, parking: true,
+        prices: [
+          { item: 'Sushi bar (Bruttito)', price: '$10 – $22' },
+          { item: 'Trattoria italiana (Lucca)', price: '$12 – $26' },
+          { item: 'Burgers (Burger Project)', price: '$8 – $16' },
+          { item: 'Bebidas y cócteles', price: '$5 – $12' },
+        ],
+        cats: ['comer','noche'], who: ['familia','amigos','pareja'], budget: ['moderado','premium'], when: ['tarde','noche','finde'],
+        desc: 'El primer food hall de Caracas. Sushi, trattoria y burgers en un mismo espacio hasta medianoche.',
+      },
+      {
+        name: 'Rue de Lys',
+        tag: 'Francesa · Bistró',
+        zone: 'Calle La Paz con 2 de Mayo, El Hatillo',
+        photo: 'https://degusta-pictures.b-cdn.net/5_102977_r_0.jpg?v=85',
+        instagram: '@ruedelysccs',
+        phone: '+58 412 700 9736',
+        status: 'abierto', traffic: 'bajo', trafficColor: '#4ade80', wait: 'sin espera',
+        rating: 4.5, parking: false,
+        prices: [
+          { item: 'Brunch completo', price: '$10 – $18' },
+          { item: 'Platos principales', price: '$14 – $28' },
+          { item: 'Vinos y cócteles', price: '$7 – $15' },
+          { item: 'Postres franceses', price: '$4 – $8' },
+        ],
+        cats: ['comer','tomar'], who: ['pareja','amigos','solo'], budget: ['premium'], when: ['manana','tarde','noche','finde'],
+        desc: 'Un pedacito de París en El Hatillo. Bistró francés íntimo con fachada azul y brunch los fines.',
+      },
+      {
+        name: 'Café de Reyes',
+        tag: 'Cafetería · Brunch',
+        zone: 'Calle Sucre, C.C. Bralom, El Hatillo',
+        photo: 'https://degusta-pictures.b-cdn.net/5_102421_r_0.jpg?v=85',
+        instagram: '@cafe_dereyes',
+        phone: '+58 212 961 4129',
+        status: 'abierto', traffic: 'bajo', trafficColor: '#4ade80', wait: 'sin espera',
+        rating: 4.4, parking: false,
+        prices: [
+          { item: 'Café especialidad', price: '$2 – $5' },
+          { item: 'Brunch / desayuno', price: '$6 – $14' },
+          { item: 'Sándwiches', price: '$5 – $10' },
+          { item: 'Jugos frescos', price: '$3 – $5' },
+        ],
+        cats: ['tomar','comer'], who: ['solo','pareja','amigos'], budget: ['economico','moderado'], when: ['manana','tarde'],
+        desc: '"Del reino a su mesa." Café tranquilo con brunch venezolano y especialidades artesanales.',
+      },
+      {
+        name: 'Fresh Fish & Meat',
+        tag: 'Mariscos · Burgers · Sushi',
+        zone: 'C.C. Paseo El Hatillo, Nivel P2',
+        photo: 'https://degusta-pictures.b-cdn.net/5_101302_r_0.jpg?v=85',
+        instagram: '@freshfishdelivery',
+        phone: null,
+        status: 'abierto', traffic: 'medio', trafficColor: '#60a5fa', wait: '10 min',
+        rating: 4.5, parking: true,
+        prices: [
+          { item: 'Hamburguesa Jim Smith', price: '$10 – $14' },
+          { item: 'Sushi burger / rolls', price: '$12 – $18' },
+          { item: 'Poke bowl', price: '$10 – $16' },
+          { item: 'Pescados y mariscos', price: '$14 – $24' },
+        ],
+        cats: ['comer'], who: ['familia','amigos','pareja','solo'], budget: ['moderado'], when: ['tarde','finde'],
+        desc: 'Bistró de mariscos, burgers y sushi con 160K de seguidores. Sus hamburguesas tienen fans de toda Caracas.',
+      },
+      {
+        name: 'Mykonos El Hatillo',
+        tag: 'Heladería · Frozen Yogurt',
+        zone: 'Calle Bolívar, Pueblo El Hatillo',
+        photo: 'https://degusta-pictures.b-cdn.net/5_103349_r_0.jpg?v=85',
+        instagram: '@mykonosvzla',
+        phone: null,
+        status: 'abierto', traffic: 'bajo', trafficColor: '#4ade80', wait: 'sin espera',
+        rating: 4.6, parking: false,
+        prices: [
+          { item: 'Frozen yogurt original', price: '$3 – $5' },
+          { item: 'Kono light', price: '$3 – $6' },
+          { item: 'Con toppings', price: '$4 – $7' },
+          { item: 'Opciones sin azúcar', price: '$3 – $5' },
+        ],
+        cats: ['tomar','pasear'], who: ['familia','pareja','solo','amigos'], budget: ['economico','moderado'], when: ['manana','tarde','finde'],
+        desc: 'Frozen yogurt griego con 359K seguidores en Venezuela. El cierre perfecto del paseo hatillano.',
+      },
+      {
+        name: 'Galanga Casa Thai',
+        tag: 'Tailandesa · Fusión',
+        zone: 'Calle La Milagrosa, El Hatillo',
+        photo: 'https://degusta-pictures.b-cdn.net/5_101735_r_0.jpg?v=85',
+        instagram: '@galangathaihouse',
+        phone: '+58 412 800 6242',
+        status: 'abierto', traffic: 'bajo', trafficColor: '#4ade80', wait: 'solo reservas',
+        rating: 4.8, parking: true,
+        prices: [
+          { item: 'Pad Thai', price: '$14 – $18' },
+          { item: 'Curry tailandés', price: '$15 – $22' },
+          { item: 'Rollitos de primavera', price: '$8 – $12' },
+          { item: 'Té tailandés', price: '$4 – $6' },
+        ],
+        cats: ['comer'], who: ['pareja','amigos','solo'], budget: ['premium'], when: ['tarde','noche','finde'],
+        desc: 'Chef Alex con 23 años cocinando Thai. Solo 10 personas, reservación previa. Una experiencia única.',
+      },
+      {
+        name: 'Carupanadas',
+        tag: 'Empanadas · Venezolana',
+        zone: 'C.C. Galería El Hatillo, Calle Sucre',
+        photo: 'https://degusta-pictures.b-cdn.net/5_103081_r_0.jpg?v=85',
+        instagram: '@carupanadas',
+        phone: null,
+        status: 'abierto', traffic: 'alto', trafficColor: '#f59e0b', wait: '10 min',
+        rating: 4.4, parking: false,
+        prices: [
+          { item: 'Empanada clásica', price: '$2 – $4' },
+          { item: 'Empanada de camarón', price: '$4 – $6' },
+          { item: 'Empanada gourmet', price: '$4 – $7' },
+          { item: 'Combo 3 empanadas', price: '$8 – $12' },
+        ],
+        cats: ['comer'], who: ['solo','amigos','familia'], budget: ['economico'], when: ['manana','tarde'],
+        desc: 'Empanadas orientales crujientes con rellenos únicos. 96K seguidores y delivery disponible.',
+      },
+      {
+        name: 'El Pizzaccio',
+        tag: 'Pizzería · Italiana',
+        zone: 'Frente a la Plaza Bolívar, El Hatillo',
+        photo: 'https://degusta-pic-sq.b-cdn.net/pix_5_580_41392_672aa63467778.jpg',
+        instagram: '@elpizzaccio_elhatillo',
+        phone: '+58 212 963 8809',
+        status: 'abierto', traffic: 'alto', trafficColor: '#f59e0b', wait: '15 min',
+        rating: 4.6, parking: false,
+        prices: [
+          { item: 'Pizza 30 cm', price: '$10 – $16' },
+          { item: 'Milanesa a la parmesana', price: '$14 – $18' },
+          { item: 'Filet Mignon', price: '$20 – $28' },
+          { item: 'Ensalada César', price: '$5 – $8' },
+        ],
+        cats: ['comer'], who: ['pareja','amigos','familia'], budget: ['moderado','premium'], when: ['tarde','noche','finde'],
+        desc: 'Auténtica pizza italiana y cortes al punto. Ambiente íntimo en el corazón de El Hatillo.',
+      },
+      {
+        name: 'Santorini El Cigarral',
+        tag: 'Heladería · Griega',
+        zone: 'Traki El Cigarral, El Hatillo',
+        photo: 'https://degusta-pictures.b-cdn.net/5_103580_r_0.jpg?v=85',
+        instagram: '@santoriniecigarral',
+        phone: null,
+        status: 'abierto', traffic: 'medio', trafficColor: '#60a5fa', wait: '5 min',
+        rating: 4.4, parking: true,
+        prices: [
+          { item: 'Frozen yogurt', price: '$3 – $6' },
+          { item: 'Helado artesanal', price: '$3 – $7' },
+          { item: 'Crepes', price: '$5 – $8' },
+          { item: 'Bebidas frías', price: '$2 – $4' },
+        ],
+        cats: ['tomar','pasear'], who: ['familia','pareja','amigos','solo'], budget: ['economico','moderado'], when: ['tarde','finde'],
+        desc: 'Frozen yogurt y helados griegos en El Cigarral. La parada dulce perfecta de la zona.',
+      },
+      {
+        name: 'Hannsi Artesanal',
+        tag: 'Artesanías · Cultural',
+        zone: 'Calle Bolívar 12, El Hatillo',
+        photo: 'https://images.hive.blog/768x0/https://cdn.liketu.com/media/danielvehe/images/clgrfk3qz01vx8dsz646m5ly3_tienda_3/clgrfk3qz01vx8dsz646m5ly3_tienda_3.webp',
+        instagram: '@casahannsi',
+        phone: '+58 212 963 5577',
+        status: 'abierto', traffic: 'bajo', trafficColor: '#4ade80', wait: 'sin espera',
+        rating: 4.9, parking: false,
+        prices: [
+          { item: 'Artesanías desde', price: '$8' },
+          { item: 'Cerámica y arcilla', price: '$15 – $80' },
+          { item: 'Tejidos y textiles', price: '$20 – $60' },
+          { item: 'Joyería indígena', price: '$10 – $120' },
+        ],
+        cats: ['comprar','pasear'], who: ['pareja','solo','familia','amigos'], budget: ['economico','moderado'], when: ['manana','tarde','finde'],
+        desc: '3000 m² de artesanía venezolana desde 1970. El centro artesanal más importante del Hatillo.',
+      },
+      {
+        name: 'Plaza Bolívar El Hatillo',
+        tag: 'Espacio público · Paseo',
+        zone: 'Centro histórico, El Hatillo',
+        photo: 'https://iamvenezuela.org/wp-content/uploads/sites/4/2016/10/plaza-hatillo-51.png',
+        instagram: '@elhatillo_oficial',
+        phone: null,
+        status: 'abierto', traffic: 'medio', trafficColor: '#60a5fa', wait: 'sin espera',
+        rating: 4.7, parking: false,
+        prices: [
+          { item: 'Entrada', price: 'Gratis' },
+          { item: 'Helados ambulantes', price: '$1 – $2' },
+          { item: 'Empanadas / snacks', price: '$1 – $3' },
+        ],
+        cats: ['pasear'], who: ['solo','pareja','familia','amigos'], budget: ['economico'], when: ['manana','tarde','finde'],
+        desc: 'El corazón colonial de El Hatillo. Arquitectura histórica, ambiente local y gente de verdad.',
+      },
+      {
+        name: 'Paseo El Hatillo',
+        tag: 'Centro Comercial',
+        zone: 'Av. Principal La Lagunita, El Hatillo',
+        photo: 'https://upload.wikimedia.org/wikipedia/commons/a/a4/Centro_Comercial_Paseo_El_Hatillo_2013_011.JPG',
+        instagram: '@paseoelhatillo',
+        phone: '+58 212 211 5200',
+        status: 'abierto', traffic: 'bajo', trafficColor: '#4ade80', wait: 'sin espera',
+        rating: 4.2, parking: true,
+        prices: [
+          { item: 'Entrada', price: 'Gratis' },
+          { item: 'Restaurantes', price: '$6 – $25' },
+          { item: 'Tiendas', price: 'Variado' },
+          { item: 'Parking', price: 'Gratis' },
+        ],
+        cats: ['comprar','comer'], who: ['familia','solo','pareja','amigos'], budget: ['economico','moderado'], when: ['tarde','finde'],
+        desc: 'El mall del Hatillo. Tiendas, Fresh Fish, Bonsai Sushi, Caprara y parking gratuito.',
+      },
+    ];
+
+    const planSel = { cat:[], who:[], budget:[], when:[] };
+
+    document.querySelectorAll('.plan-pill').forEach(pill => {
+      pill.addEventListener('click', function() {
+        const g = this.dataset.group, v = this.dataset.val;
+        const idx = planSel[g].indexOf(v);
+        if (idx === -1) { planSel[g].push(v); this.classList.add('active'); }
+        else            { planSel[g].splice(idx,1); this.classList.remove('active'); }
+      });
+    });
+
+    // ── PLANN AI ─────────────────────────────────────────
+    // Obtén tu clave gratis en: console.anthropic.com
+    const PLANN_AI_KEY = '';
+
+    // Catálogo compacto para el prompt de IA (solo campos relevantes)
+    const CATALOG_AI = PLANN_PLACES.map(p => ({
+      n: p.name, t: p.tag, d: p.desc,
+      c: p.cats, w: p.who, b: p.budget, h: p.when
+    }));
+
+    async function aiSearch(query) {
+      const sysprompt = `Eres el motor de búsqueda inteligente de PLANN, app de discovery local para El Hatillo, Caracas, Venezuela.
+
+Analiza la búsqueda del usuario y devuelve los comercios más relevantes del catálogo.
+
+CATÁLOGO (n=nombre, t=tipo, d=descripción, c=categorías[comer/tomar/comprar/pasear/noche], w=compañía[solo/pareja/familia/amigos], b=presupuesto[economico/moderado/premium], h=momento[manana/tarde/noche/finde]):
+${JSON.stringify(CATALOG_AI)}
+
+ENTIENDE LA INTENCIÓN REAL — no solo palabras clave:
+• Texto informal venezolano: "panas", "chévere", "si ta", "pal hatillo", "qué hacemos", errores tipográficos
+• Contexto implícito: "una cita romántica" → pareja + premium; "desayunito rápido" → manana + economico
+• Estado de ánimo: "tranquilo", "algo especial", "para festejar", "sin mucho ruido"
+• Sinónimos y variantes: "sushi" → comer, "heladería" → tomar, "pasear" → pasear/plaza
+
+REGLAS:
+• Devuelve entre 1 y 6 comercios, ordenados de más a menos relevante
+• Si la búsqueda es específica, devuelve solo los que aplican exactamente
+• Si es vaga o general, devuelve variedad equilibrada
+• Si lo que pide NO existe en el catálogo (ej: videojuegos, cine, farmacia, gimnasio, etc.), devuelve results:[] y explícalo en "entendido"
+• SOLO JSON válido, SIN texto adicional, SIN markdown
+
+FORMATO: {"results":["nombre1","nombre2"],"entendido":"frase muy corta de lo que entendiste en español"}`;
+
+      const resp = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': PLANN_AI_KEY,
+          'anthropic-version': '2023-06-01',
+          'anthropic-dangerous-direct-browser-access': 'true'
+        },
+        body: JSON.stringify({
+          model: 'claude-haiku-4-5-20251001',
+          max_tokens: 300,
+          system: sysprompt,
+          messages: [{ role: 'user', content: query }]
+        })
+      });
+
+      if (!resp.ok) throw new Error(`API ${resp.status}`);
+      const data = await resp.json();
+      const raw  = data.content[0].text.trim();
+      const json = JSON.parse(raw.match(/\{[\s\S]*\}/)[0]);
+      const places = (json.results || [])
+        .map(name => PLANN_PLACES.find(p => p.name === name))
+        .filter(Boolean);
+      return { places, entendido: json.entendido || null };
+    }
+
+    // ── Analizador de lenguaje natural (fallback) ─────────────────────────────
+    function norm(t) {
+      return t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+    }
+    function match(t, patterns) {
+      return patterns.some(p => new RegExp('\\b' + p + '\\b').test(t));
+    }
+
+    function analyzeNL(raw) {
+      const t = norm(raw);
+      const r = { cats:[], who:[], budget:[], when:[], labels:[] };
+
+      if (match(t,['solo','sola','yo solo','yo sola','mi mismo','mi misma','por mi cuenta','un rato solo','caminar solo'])) {
+        r.who.push('solo'); r.labels.push('Solo/a');
+      }
+      if (match(t,['pareja','novia','novio','esposa','esposo','mi amor','romantica','romantico','intimo','intima','cita','salir con ella','salir con el','con ella','con el'])) {
+        r.who.push('pareja'); r.labels.push('En pareja');
+        if (!r.budget.includes('premium')) r.budget.push('premium');
+      }
+      if (match(t,['familia','ninos','ninas','hijos','hijas','padres','mama','papa','abuelo','abuela','con mi familia','con los ninos','los peques'])) {
+        r.who.push('familia'); r.labels.push('Con familia');
+      }
+      if (match(t,['amigos','amigo','amigas','amiga','panas','pana','grupo','banda','parceros','con mis amigos','con un amigo','con los panas','con la gente'])) {
+        r.who.push('amigos'); r.labels.push('Con amigos');
+      }
+      if (match(t,['comer','almorzar','cenar','desayunar','hambre','comida','restaurante','plato','picada','rico','delicioso','lunch','brunch','algo de comer'])) {
+        r.cats.push('comer'); r.labels.push('Comer');
+      }
+      if (match(t,['cafe','beber','bebida','jugo','cerveza','coctel','trago','tomar algo','heladeria','helado','postre','dulce','algo frio','algo caliente'])) {
+        r.cats.push('tomar'); r.labels.push('Tomar algo');
+      }
+      if (match(t,['caminar','pasear','recorrer','explorar','andar','aire fresco','afuera','plaza','parque','walk','un paseo','dar un paseo','estirar las piernas','callejear'])) {
+        r.cats.push('pasear'); r.labels.push('Pasear');
+      }
+      if (match(t,['comprar','shopping','tienda','compras','mercado','buscar algo','ropa','articulo','llevar algo'])) {
+        r.cats.push('comprar'); r.labels.push('Comprar');
+      }
+      if (match(t,['noche','salir de noche','fiesta','bailar','rumba','discoteca','bar','copa','party','night','nocturno','vida nocturna'])) {
+        r.cats.push('noche'); r.labels.push('Noche');
+      }
+      if (match(t,['divertido','divertida','chevere','cheverisimo','entretenido','animado','algo divertido','hacer algo','pasar bien','buena vibra','buena onda'])) {
+        if (!r.cats.length) r.cats.push('comer','noche');
+        if (!r.labels.includes('Divertido')) r.labels.push('Divertido');
+      }
+      if (match(t,['tranquilo','tranquila','relax','relajado','descansar','sin ruido','sin bulla','tranquilamente','no mucho ruido','calmado','quieto'])) {
+        if (!r.cats.includes('pasear')) r.cats.push('pasear');
+        if (!r.cats.includes('tomar'))  r.cats.push('tomar');
+        r.labels.push('Ambiente tranquilo');
+      }
+      if (match(t,['romantico','romantica','especial','sorprender','aniversario','cumpleanos','celebrar','algo especial'])) {
+        if (!r.who.includes('pareja')) r.who.push('pareja');
+        if (!r.budget.includes('premium')) r.budget.push('premium');
+        if (!r.labels.includes('En pareja')) r.labels.push('En pareja');
+        r.labels.push('Ocasión especial');
+      }
+      if (match(t,['rapido','rapida','poco tiempo','en un rato','algo rapido','sin mucho tiempo','de pasada'])) {
+        if (!r.cats.includes('tomar')) r.cats.push('tomar');
+        r.labels.push('Algo rápido');
+      }
+      if (match(t,['manana','madrugada','desayuno','temprano','en la manana','de manana'])) {
+        r.when.push('manana'); r.labels.push('Esta mañana');
+      }
+      if (match(t,['tarde','almuerzo','mediodia','en la tarde','de tarde','este tarde'])) {
+        r.when.push('tarde'); r.labels.push('Esta tarde');
+      }
+      if (match(t,['de noche','en la noche','salir de noche']) && !r.when.includes('noche')) {
+        r.when.push('noche'); r.labels.push('Esta noche');
+      }
+      if (match(t,['fin de semana','finde','sabado','domingo','weekend'])) {
+        r.when.push('finde'); r.labels.push('Fin de semana');
+      }
+      if (match(t,['barato','economico','sin gastar','poco dinero','gratis','bajo presupuesto','no mucho','no gastar','ahorrar','sin plata'])) {
+        r.budget.push('economico'); r.labels.push('Económico');
+      }
+      if (match(t,['premium','lujo','lujoso','algo bueno','lo mejor','top'])) {
+        r.budget.push('premium'); r.labels.push('Premium');
+      }
+      return r;
+    }
+
+    function fallbackSearch(raw) {
+      const nl = analyzeNL(raw || '');
+      const cats   = [...new Set([...planSel.cat,    ...nl.cats])];
+      const who    = [...new Set([...planSel.who,    ...nl.who])];
+      const budget = [...new Set([...planSel.budget, ...nl.budget])];
+      const when   = [...new Set([...planSel.when,   ...nl.when])];
+      showUnderstood(nl.labels);
+      const anyFilter = cats.length || who.length || budget.length || when.length;
+      // Si el texto no activó ningún filtro conocido, no hay coincidencia
+      if (!anyFilter) return [];
+      const places = PLANN_PLACES.map(p => {
+        let s = 0;
+        if (cats.length   && cats.some(c => p.cats.includes(c)))     s += 3;
+        if (who.length    && who.some(w => p.who.includes(w)))       s += 2;
+        if (budget.length && budget.some(b => p.budget.includes(b))) s += 2;
+        if (when.length   && when.some(w => p.when.includes(w)))     s += 1;
+        // Solo añadir bonus de rating si algo coincidió
+        if (s > 0) s += p.rating * 0.15;
+        return { ...p, score: s };
+      }).filter(p => p.score > 0).sort((a,b) => b.score - a.score).slice(0, 6);
+      return places;
+    }
+
+    function showUnderstood(labels) {
+      const wrap = document.getElementById('pl-understood');
+      const tags = document.getElementById('pl-tags');
+      if (!labels || !labels.length) { wrap.style.display = 'none'; return; }
+      tags.innerHTML = labels.map(l =>
+        `<span style="display:inline-flex;padding:0.25rem 0.65rem;border-radius:9999px;background:rgba(240,122,90,0.15);border:1px solid rgba(240,122,90,0.3);font-family:'IBM Plex Mono',monospace;font-size:0.6rem;color:var(--arcilla);letter-spacing:0.05em;">${l}</span>`
+      ).join('');
+      wrap.style.display = 'flex';
+    }
+
+    function showLoader() {
+      const results = document.getElementById('plan-results');
+      const container = document.getElementById('plan-cards');
+      results.style.display = 'block';
+      container.innerHTML = `
+        <div style="grid-column:1/-1;display:flex;align-items:center;gap:0.85rem;padding:1.75rem 0;">
+          <div style="width:17px;height:17px;border:2px solid var(--arcilla);border-top-color:transparent;border-radius:50%;animation:spin 0.75s linear infinite;flex-shrink:0;"></div>
+          <span class="f-mono" style="font-size:0.62rem;letter-spacing:0.14em;text-transform:uppercase;color:rgba(242,240,233,0.3);">PLANN está pensando…</span>
+        </div>`;
+      document.getElementById('pl-understood').style.display = 'none';
+    }
+
+    async function runSearch() {
+      const query       = (document.getElementById('pl-search').value || '').trim();
+      const pillsActive = planSel.cat.length || planSel.who.length || planSel.budget.length || planSel.when.length;
+
+      showLoader();
+
+      try {
+        if (PLANN_AI_KEY && query) {
+          const { places, entendido } = await aiSearch(query);
+          showUnderstood(entendido ? [entendido] : []);
+          // Si la IA no encontró nada, muestra su explicación como mensaje vacío
+          renderResults(places, entendido && !places.length ? entendido : null);
+        } else if (!query && pillsActive) {
+          const res = fallbackSearch('');
+          renderResults(res);
+        } else if (query) {
+          const res = fallbackSearch(query);
+          renderResults(res, !res.length ? 'No encontré lugares en El Hatillo para eso. Prueba con: restaurantes, café, helados, pasear, tiendas o bares.' : null);
+        } else {
+          // Nada seleccionado: muestra top por rating
+          renderResults(PLANN_PLACES.slice().sort((a,b) => b.rating - a.rating).slice(0, 6));
+        }
+      } catch(err) {
+        console.warn('PLANN AI error, usando fallback:', err);
+        const res = fallbackSearch(query);
+        renderResults(res, !res.length ? 'No encontré lugares en El Hatillo para eso.' : null);
+      }
+    }
+
+    // Buscar en tiempo real mientras escribe
+    let searchTimer;
+    document.getElementById('pl-search').addEventListener('input', function() {
+      clearTimeout(searchTimer);
+      const q = this.value.trim();
+      if (!q && !planSel.cat.length && !planSel.who.length && !planSel.budget.length && !planSel.when.length) {
+        document.getElementById('pl-understood').style.display = 'none';
+        document.getElementById('plan-results').style.display = 'none';
+        return;
+      }
+      // Con AI esperar 600ms para no lanzar demasiadas llamadas mientras escribe
+      searchTimer = setTimeout(() => runSearch(), PLANN_AI_KEY && q ? 600 : 320);
+    });
+
+    document.getElementById('pl-search').addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') { e.preventDefault(); clearTimeout(searchTimer); runSearch(); }
+    });
+
+    function buildCard(p) {
+      const card = document.createElement('div');
+      card.className = 'rec-card';
+      const priceRows = p.prices.map(pr =>
+        `<div style="display:flex;justify-content:space-between;align-items:baseline;gap:0.5rem;">
+          <span style="font-size:0.78rem;color:rgba(242,240,233,0.4);">${pr.item}</span>
+          <span class="f-mono" style="font-size:0.72rem;color:rgba(242,240,233,0.72);flex-shrink:0;">${pr.price}</span>
+        </div>`
+      ).join('');
+      card.innerHTML = `
+        <div style="overflow:hidden;">
+          <img class="rec-card-photo" src="${p.photo}" alt="${p.name}" loading="lazy" />
+        </div>
+        <div class="rec-card-body">
+          <div>
+            <span class="f-mono" style="font-size:0.6rem;color:var(--arcilla);letter-spacing:0.12em;text-transform:uppercase;">${p.tag}</span>
+            <h3 class="f-jakarta" style="font-weight:700;font-size:1.08rem;margin-top:0.2rem;line-height:1.2;">${p.name}</h3>
+            <p style="font-size:0.79rem;color:rgba(242,240,233,0.4);line-height:1.6;margin-top:0.35rem;">${p.desc}</p>
+          </div>
+
+          <hr class="rec-divider" />
+
+          <div style="display:flex;flex-direction:column;gap:0.3rem;">
+            <div style="display:flex;align-items:center;gap:0.5rem;">
+              <div style="width:7px;height:7px;border-radius:50%;background:#4ade80;flex-shrink:0;"></div>
+              <span class="f-mono" style="font-size:0.62rem;color:rgba(242,240,233,0.48);">${p.status} · ${p.wait}</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:0.6rem;flex-wrap:wrap;">
+              <span class="f-mono" style="font-size:0.62rem;color:${p.trafficColor};">⬤ tráfico ${p.traffic}</span>
+              <span class="f-mono" style="font-size:0.62rem;color:var(--arcilla);">★ ${p.rating}</span>
+              ${p.parking ? '<span class="f-mono" style="font-size:0.62rem;color:rgba(242,240,233,0.28);">· P disponible</span>' : ''}
+            </div>
+          </div>
+
+          <hr class="rec-divider" />
+
+          <div>
+            <p class="f-mono" style="font-size:0.58rem;color:var(--arcilla);letter-spacing:0.14em;text-transform:uppercase;margin-bottom:0.5rem;">Precios</p>
+            <div style="display:flex;flex-direction:column;gap:0.28rem;">${priceRows}</div>
+          </div>
+
+          <hr class="rec-divider" />
+
+          <div style="display:flex;flex-direction:column;gap:0.4rem;">
+            <a href="https://instagram.com/${p.instagram.slice(1)}" target="_blank" rel="noopener" class="rec-contact-link">
+              <span style="font-size:0.9rem;">📷</span> ${p.instagram}
+            </a>
+            ${p.phone ? `<a href="tel:${p.phone.replace(/\s/g,'')}" class="rec-contact-link">
+              <span style="font-size:0.9rem;">📞</span> ${p.phone}
+            </a>` : ''}
+          </div>
+
+          <div class="f-mono" style="font-size:0.58rem;color:rgba(242,240,233,0.18);margin-top:auto;padding-top:0.5rem;border-top:1px solid rgba(242,240,233,0.05);">${p.zone}</div>
+        </div>
+      `;
+      return card;
+    }
+
+    function renderResults(list, emptyMsg) {
+      const container = document.getElementById('plan-cards');
+      container.innerHTML = '';
+      if (!list.length) {
+        const msg = emptyMsg || 'No encontré nada en El Hatillo para eso. Prueba con: comer, tomar algo, pasear, comprar, o salir de noche.';
+        container.innerHTML = `
+          <div style="grid-column:1/-1;padding:1.5rem 0;">
+            <p class="f-mono" style="font-size:0.72rem;color:rgba(242,240,233,0.32);letter-spacing:0.06em;line-height:1.7;">${msg}</p>
+          </div>`;
+        return;
+      }
+      list.forEach(p => container.appendChild(buildCard(p)));
+      gsap.fromTo('.rec-card', { opacity:0, y:32 }, { opacity:1, y:0, duration:0.65, ease:'power3.out', stagger:0.12 });
+    }
+
+    async function crearPlan() {
+      await runSearch();
+      setTimeout(() => document.getElementById('plan-results').scrollIntoView({ behavior:'smooth', block:'start' }), 100);
+    }
+
+    function resetPlan() {
+      document.getElementById('plan-results').style.display = 'none';
+    }
+
+    // Animaciones de entrada de la sección
+    gsap.fromTo('#pl-label', { opacity:0 }, {
+      opacity:1, duration:0.5,
+      scrollTrigger: { trigger:'#planear', start:'top 78%' }
+    });
+    gsap.fromTo('#pl-title', { opacity:0, y:28 }, {
+      opacity:1, y:0, duration:0.75, ease:'power3.out', delay:0.1,
+      scrollTrigger: { trigger:'#planear', start:'top 78%' }
+    });
+    gsap.fromTo('#pl-sub', { opacity:0, y:16 }, {
+      opacity:1, y:0, duration:0.6, ease:'power3.out', delay:0.25,
+      scrollTrigger: { trigger:'#planear', start:'top 78%' }
+    });
+    gsap.fromTo('#plan-filters', { opacity:0, y:20 }, {
+      opacity:1, y:0, duration:0.6, ease:'power3.out', delay:0.35,
+      scrollTrigger: { trigger:'#planear', start:'top 78%' }
+    });
+
+    // ── PLANN MAP ────────────────────────────────────────
+    const PLACES_META = {
+      'Plaza Bolívar El Hatillo': { coords: [10.4331, -66.8491], hours: 'Abierto 24h · Mayor actividad 8am–8pm' },
+      'El Cine':                  { coords: [10.4329, -66.8487], hours: 'Mar–Dom · 12:00pm – 11:00pm' },
+      'Copa Hatillana':           { coords: [10.4335, -66.8496], hours: 'Lun–Dom · 7:00am – 10:00pm' },
+      'Dulces Criollos':          { coords: [10.4327, -66.8493], hours: 'Lun–Dom · 8:00am – 8:00pm' },
+      'Tata Ristorante':          { coords: [10.4324, -66.8486], hours: 'Mar–Dom · 12:00pm – 10:00pm' },
+      'Belle Vue':                { coords: [10.4341, -66.8498], hours: 'Lun–Dom · 7:00am – 10:00pm' },
+      'Nanto':                    { coords: [10.4320, -66.8479], hours: 'Mar–Dom · 6:00pm – 12:00am' },
+      'Montmartre':               { coords: [10.4337, -66.8503], hours: 'Mar–Dom · 12:00pm – 10:00pm' },
+      'El Escondite':             { coords: [10.4323, -66.8489], hours: 'Jue–Dom · 7:00pm – 11:00pm' },
+      'La Muralla Gourmet':       { coords: [10.4333, -66.8485], hours: 'Lun–Dom · 12:00pm – 11:00pm' },
+      'Rue de Lys':               { coords: [10.4326, -66.8494], hours: 'Mar–Dom · 12:00pm – 10:00pm' },
+      'Café de Reyes':            { coords: [10.4337, -66.8497], hours: 'Lun–Dom · 8:00am – 9:00pm' },
+      'Fresh Fish & Meat':        { coords: [10.4318, -66.8484], hours: 'Lun–Dom · 11:00am – 9:00pm' },
+      'Mykonos El Hatillo':       { coords: [10.4338, -66.8500], hours: 'Lun–Dom · 12:00pm – 10:00pm' },
+      'Galanga Casa Thai':        { coords: [10.4328, -66.8488], hours: 'Mar–Dom · 12:00pm – 10:00pm' },
+      'Carupanadas':              { coords: [10.4334, -66.8493], hours: 'Lun–Sáb · 9:00am – 8:00pm' },
+      'El Pizzaccio':             { coords: [10.4325, -66.8490], hours: 'Lun–Dom · 11:00am – 10:00pm' },
+      'Santorini El Cigarral':    { coords: [10.4332, -66.8497], hours: 'Lun–Dom · 9:00am – 9:00pm' },
+      'Hannsi Artesanal':         { coords: [10.4339, -66.8501], hours: 'Lun–Dom · 9:00am – 6:00pm' },
+      'Paseo El Hatillo':         { coords: [10.4253, -66.8349], hours: 'Lun–Dom · 10:00am – 9:00pm' },
+    };
+
+    const ROUTES = [
+      {
+        id: 'romantica', name: 'Tarde romántica', emoji: '💑',
+        desc: 'Café, caminata histórica y cena íntima para dos',
+        duration: '4 h aprox.', cost: '$40–$70 p/p',
+        best: 'Sáb o Dom desde las 4:00 pm',
+        traffic: 'Moderado después de las 6pm en Calle Comercio',
+        parking: 'Plaza Bolívar (gratuito) · Llegar antes de las 5pm',
+        stops: [
+          { place: 'Café de Reyes',           hour: '4:00 pm',  note: 'Café y algo dulce para arrancar',              duration: '45 min', cost: '$8–$15' },
+          { place: 'Plaza Bolívar El Hatillo', hour: '5:00 pm',  note: 'Caminata tranquila por el casco histórico',    duration: '30 min', cost: 'Gratis' },
+          { place: 'Tata Ristorante',          hour: '6:00 pm',  note: 'Cena con pastas frescas · Reservar con anticipación', duration: '90 min', cost: '$20–$35' },
+          { place: 'Rue de Lys',               hour: '8:00 pm',  note: 'Postre y copa para cerrar la noche',           duration: '45 min', cost: '$12–$22' },
+        ],
+      },
+      {
+        id: 'familia', name: 'Domingo en familia', emoji: '👨‍👩‍👧',
+        desc: 'Desayuno, artesanías, dulces y tarde en el mall',
+        duration: '5 h aprox.', cost: '$15–$30 p/p',
+        best: 'Dom · 10:00 am – 3:00 pm',
+        traffic: 'Bajo en la mañana · sube al mediodía',
+        parking: 'Paseo El Hatillo (gratuito) · Plaza Bolívar (limitado)',
+        stops: [
+          { place: 'Copa Hatillana',           hour: '10:00 am', note: 'Desayuno o pizza temprana sin espera',          duration: '60 min', cost: '$6–$12' },
+          { place: 'Plaza Bolívar El Hatillo', hour: '11:30 am', note: 'Plaza e Iglesia San Francisco con los peques',  duration: '45 min', cost: 'Gratis' },
+          { place: 'Hannsi Artesanal',         hour: '12:30 pm', note: 'Artesanías y ropa venezolana para llevar',     duration: '60 min', cost: 'Variado' },
+          { place: 'Dulces Criollos',          hour: '2:00 pm',  note: 'Merienda con dulces criollos',                 duration: '30 min', cost: '$4–$8' },
+          { place: 'Paseo El Hatillo',         hour: '3:00 pm',  note: 'Tiendas y food court del mall',                duration: '90 min', cost: 'Variado' },
+        ],
+      },
+      {
+        id: 'panas', name: 'Noche con los panas', emoji: '🎵',
+        desc: 'Copas, sushi y ambiente nocturno en el Hatillo',
+        duration: '3–4 h', cost: '$25–$50 p/p',
+        best: 'Vie o Sáb desde las 7:00 pm',
+        traffic: 'Alto Vie–Sáb 7–9pm · llegar temprano',
+        parking: 'Zona azul Calle Comercio · llegar antes de las 7pm',
+        stops: [
+          { place: 'La Muralla Gourmet',       hour: '7:00 pm',  note: 'Primeras copas y tapas para picar',            duration: '60 min', cost: '$10–$18' },
+          { place: 'El Cine',                  hour: '8:30 pm',  note: 'Sushi y platos principales · lleno los fines',  duration: '90 min', cost: '$15–$28' },
+          { place: 'Nanto',                    hour: '10:30 pm', note: 'Cócteles y barra hasta medianoche',             duration: '60 min', cost: '$10–$20' },
+        ],
+      },
+      {
+        id: 'foodie', name: 'Tour gourmet', emoji: '🍽',
+        desc: 'Gastronomía internacional sin salir de El Hatillo',
+        duration: '5–6 h', cost: '$50–$90 p/p',
+        best: 'Sáb · 12:00 pm – 7:00 pm',
+        traffic: 'Moderado · evitar 12–1pm',
+        parking: 'Estacionamiento privado Tata o Plaza Bolívar',
+        stops: [
+          { place: 'Galanga Casa Thai',        hour: '12:00 pm', note: 'Almuerzo tailandés · pedir el curry',           duration: '90 min', cost: '$15–$25' },
+          { place: 'Montmartre',               hour: '2:30 pm',  note: 'Café y postre de cocina francesa',             duration: '60 min', cost: '$12–$20' },
+          { place: 'El Escondite',             hour: '5:00 pm',  note: 'Chef table · RESERVAR con días de anticipación', duration: '120 min', cost: '$25–$45' },
+        ],
+      },
+      {
+        id: 'manana', name: 'Mañana tranquila', emoji: '☀️',
+        desc: 'Desayuno, plaza y helado griego para cerrar',
+        duration: '2–3 h', cost: '$10–$20 p/p',
+        best: 'Finde · 9:00 am – 12:00 pm',
+        traffic: 'Muy bajo antes de las 10am',
+        parking: 'Sin problema antes de las 10am',
+        stops: [
+          { place: 'Copa Hatillana',           hour: '9:00 am',  note: 'Desayuno tranquilo, sin espera',               duration: '60 min', cost: '$6–$12' },
+          { place: 'Plaza Bolívar El Hatillo', hour: '10:30 am', note: 'Caminata por el casco sin multitudes',          duration: '30 min', cost: 'Gratis' },
+          { place: 'Santorini El Cigarral',    hour: '11:30 am', note: 'Helado griego para cerrar la mañana',          duration: '30 min', cost: '$4–$8' },
+        ],
+      },
+    ];
+
+    // Estado del mapa
+    let plannMap = null;
+    let mapMarkers = {};
+    let activeRouteId = null;
+    let routeLayer = null;
+
+    function defaultIcon() {
+      return L.divIcon({
+        className: '',
+        html: '<div style="width:22px;height:22px;background:#5C1228;border:2px solid #F07A5A;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:0.55rem;color:#F2F0E9;box-shadow:0 2px 10px rgba(0,0,0,0.6);cursor:pointer;">★</div>',
+        iconSize: [22, 22], iconAnchor: [11, 11], popupAnchor: [0, -14],
+      });
+    }
+
+    function routeIcon(num) {
+      return L.divIcon({
+        className: '',
+        html: '<div style="width:28px;height:28px;background:#F07A5A;border:2.5px solid #F2F0E9;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:\'IBM Plex Mono\',monospace;font-size:0.65rem;font-weight:500;color:#F2F0E9;box-shadow:0 3px 14px rgba(240,122,90,0.6);">' + num + '</div>',
+        iconSize: [28, 28], iconAnchor: [14, 14], popupAnchor: [0, -16],
+      });
+    }
+
+    function initMap() {
+      if (plannMap) return;
+
+      plannMap = L.map('plann-map', {
+        center: [10.4315, -66.8472],
+        zoom: 15,
+        zoomControl: true,
+        scrollWheelZoom: false,
+      });
+
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+        attribution: '© <a href="https://www.openstreetmap.org/copyright">OSM</a> © <a href="https://carto.com/attributions">CARTO</a>',
+        subdomains: 'abcd',
+        maxZoom: 19,
+      }).addTo(plannMap);
+
+      // Marcadores para todos los lugares
+      PLANN_PLACES.forEach(function(p) {
+        var meta = PLACES_META[p.name];
+        if (!meta) return;
+
+        var popupHtml =
+          '<div>' +
+          '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:0.52rem;color:#F07A5A;letter-spacing:0.1em;text-transform:uppercase;margin-bottom:0.22rem;">' + p.tag + '</div>' +
+          '<div style="font-family:\'Plus Jakarta Sans\',sans-serif;font-weight:700;font-size:0.9rem;color:#F2F0E9;margin-bottom:0.18rem;">' + p.name + '</div>' +
+          '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:0.57rem;color:rgba(242,240,233,0.38);margin-bottom:0.35rem;">' + meta.hours + '</div>' +
+          '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:0.57rem;color:rgba(242,240,233,0.32);">★ ' + p.rating + (p.parking ? ' · 🅿 disponible' : '') + '</div>' +
+          (p.instagram ? '<a href="https://instagram.com/' + p.instagram.slice(1) + '" target="_blank" rel="noopener" style="display:inline-block;margin-top:0.5rem;font-family:\'IBM Plex Mono\',monospace;font-size:0.55rem;color:#F07A5A;text-decoration:none;">' + p.instagram + ' ↗</a>' : '') +
+          '</div>';
+
+        var marker = L.marker(meta.coords, { icon: defaultIcon() })
+          .addTo(plannMap)
+          .bindPopup(L.popup({ className: 'plann-popup', maxWidth: 230 }).setContent(popupHtml));
+
+        mapMarkers[p.name] = marker;
+      });
+
+      buildRoutePills();
+    }
+
+    function buildRoutePills() {
+      document.getElementById('route-pills').innerHTML = ROUTES.map(function(r) {
+        return '<button class="plan-pill route-pill" data-route="' + r.id + '" onclick="selectRoute(\'' + r.id + '\')">' + r.emoji + ' ' + r.name + '</button>';
+      }).join('');
+    }
+
+    function selectRoute(routeId) {
+      // Limpiar capa de ruta anterior
+      if (routeLayer) { routeLayer.clearLayers(); routeLayer = null; }
+
+      // Resetear todos los marcadores
+      Object.keys(mapMarkers).forEach(function(name) {
+        var m = mapMarkers[name];
+        m.setIcon(defaultIcon());
+        // Restaurar popup original
+        var p = PLANN_PLACES.find(function(x) { return x.name === name; });
+        var meta = PLACES_META[name];
+        if (p && meta) {
+          var html =
+            '<div>' +
+            '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:0.52rem;color:#F07A5A;letter-spacing:0.1em;text-transform:uppercase;margin-bottom:0.22rem;">' + p.tag + '</div>' +
+            '<div style="font-family:\'Plus Jakarta Sans\',sans-serif;font-weight:700;font-size:0.9rem;color:#F2F0E9;margin-bottom:0.18rem;">' + p.name + '</div>' +
+            '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:0.57rem;color:rgba(242,240,233,0.38);margin-bottom:0.35rem;">' + meta.hours + '</div>' +
+            '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:0.57rem;color:rgba(242,240,233,0.32);">★ ' + p.rating + (p.parking ? ' · 🅿 disponible' : '') + '</div>' +
+            (p.instagram ? '<a href="https://instagram.com/' + p.instagram.slice(1) + '" target="_blank" rel="noopener" style="display:inline-block;margin-top:0.5rem;font-family:\'IBM Plex Mono\',monospace;font-size:0.55rem;color:#F07A5A;text-decoration:none;">' + p.instagram + ' ↗</a>' : '') +
+            '</div>';
+          m.getPopup().setContent(html);
+        }
+      });
+
+      // Toggle off si se vuelve a hacer clic en la misma ruta
+      if (activeRouteId === routeId) {
+        activeRouteId = null;
+        document.querySelectorAll('.route-pill').forEach(function(b) { b.classList.remove('active'); });
+        document.getElementById('route-detail').style.display = 'none';
+        plannMap.setView([10.4315, -66.8472], 15, { animate: true });
+        return;
+      }
+
+      activeRouteId = routeId;
+      document.querySelectorAll('.route-pill').forEach(function(b) {
+        b.classList.toggle('active', b.dataset.route === routeId);
+      });
+
+      var route = ROUTES.find(function(r) { return r.id === routeId; });
+      if (!route) return;
+
+      routeLayer = L.layerGroup().addTo(plannMap);
+      var coords = [];
+
+      route.stops.forEach(function(stop, i) {
+        var meta = PLACES_META[stop.place];
+        if (!meta) return;
+        coords.push(meta.coords);
+
+        var m = mapMarkers[stop.place];
+        if (m) {
+          m.setIcon(routeIcon(i + 1));
+          var popupHtml =
+            '<div>' +
+            '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:0.5rem;color:#F07A5A;letter-spacing:0.1em;text-transform:uppercase;margin-bottom:0.18rem;">PARADA ' + (i + 1) + '</div>' +
+            '<div style="font-family:\'Plus Jakarta Sans\',sans-serif;font-weight:700;font-size:0.88rem;color:#F2F0E9;">' + stop.place + '</div>' +
+            '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:0.57rem;color:rgba(242,240,233,0.38);margin-top:0.22rem;">' + stop.hour + ' · ' + stop.duration + '</div>' +
+            '<div style="font-family:\'Plus Jakarta Sans\',sans-serif;font-size:0.75rem;color:rgba(242,240,233,0.55);margin-top:0.22rem;line-height:1.5;">' + stop.note + '</div>' +
+            '<div style="font-family:\'IBM Plex Mono\',monospace;font-size:0.6rem;color:#F07A5A;margin-top:0.22rem;">💵 ' + stop.cost + '</div>' +
+            '</div>';
+          m.getPopup().setContent(popupHtml);
+        }
+      });
+
+      // Trazar polilínea punteada entre paradas
+      if (coords.length > 1) {
+        L.polyline(coords, { color: '#F07A5A', weight: 2.5, opacity: 0.6, dashArray: '7 5' })
+          .addTo(routeLayer);
+      }
+
+      // Ajustar vista al recorrido
+      if (coords.length) {
+        plannMap.fitBounds(L.latLngBounds(coords).pad(0.28), { animate: true });
+      }
+
+      renderRouteDetail(route);
+    }
+
+    function renderRouteDetail(route) {
+      var stopsHTML = route.stops.map(function(s, i) {
+        return '<div style="display:flex;gap:1rem;padding:0.9rem 0;border-bottom:1px solid rgba(242,240,233,0.05);">' +
+          '<div style="flex-shrink:0;width:24px;height:24px;background:#F07A5A;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:\'IBM Plex Mono\',monospace;font-size:0.58rem;color:#F2F0E9;margin-top:2px;">' + (i + 1) + '</div>' +
+          '<div style="flex:1;min-width:0;">' +
+          '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:0.5rem;flex-wrap:wrap;">' +
+          '<span style="font-family:\'Plus Jakarta Sans\',sans-serif;font-weight:700;font-size:0.88rem;color:#F2F0E9;">' + s.place + '</span>' +
+          '<span style="font-family:\'IBM Plex Mono\',monospace;font-size:0.6rem;color:#F07A5A;flex-shrink:0;">' + s.hour + '</span>' +
+          '</div>' +
+          '<p style="font-size:0.77rem;color:rgba(242,240,233,0.38);margin:0.2rem 0 0.35rem;line-height:1.5;font-family:\'Plus Jakarta Sans\',sans-serif;">' + s.note + '</p>' +
+          '<div style="display:flex;gap:1rem;flex-wrap:wrap;">' +
+          '<span style="font-family:\'IBM Plex Mono\',monospace;font-size:0.58rem;color:rgba(242,240,233,0.25);">⏱ ' + s.duration + '</span>' +
+          '<span style="font-family:\'IBM Plex Mono\',monospace;font-size:0.58rem;color:rgba(242,240,233,0.5);">💵 ' + s.cost + '</span>' +
+          '</div></div></div>';
+      }).join('');
+
+      var origin  = encodeURIComponent(route.stops[0].place + ' El Hatillo Caracas Venezuela');
+      var dest    = encodeURIComponent(route.stops[route.stops.length - 1].place + ' El Hatillo Caracas Venezuela');
+      var wps     = route.stops.slice(1, -1).map(function(s) { return encodeURIComponent(s.place + ' El Hatillo Caracas Venezuela'); }).join('|');
+      var mapsUrl = 'https://www.google.com/maps/dir/?api=1&origin=' + origin + '&destination=' + dest + (wps ? '&waypoints=' + wps : '');
+
+      var metaGrid =
+        '<div style="display:grid;grid-template-columns:repeat(2,1fr);gap:0.55rem;margin-bottom:0.75rem;">' +
+        metaCell('Duración', route.duration, '#F2F0E9') +
+        metaCell('Costo aprox.', route.cost, '#F07A5A') +
+        metaCell('Mejor momento', route.best, 'rgba(242,240,233,0.6)') +
+        metaCell('Tráfico', route.traffic, 'rgba(242,240,233,0.6)') +
+        '</div>' +
+        '<div style="padding:0.65rem 0.85rem;background:rgba(122,21,53,0.2);border-radius:0.65rem;margin-bottom:1.25rem;">' +
+        '<span style="font-family:\'IBM Plex Mono\',monospace;font-size:0.52rem;color:rgba(242,240,233,0.22);letter-spacing:0.1em;text-transform:uppercase;">🅿 Estacionamiento</span>' +
+        '<p style="font-family:\'IBM Plex Mono\',monospace;font-size:0.64rem;color:rgba(242,240,233,0.52);margin-top:0.2rem;">' + route.parking + '</p>' +
+        '</div>';
+
+      var panel = document.getElementById('route-detail');
+      panel.innerHTML =
+        '<div style="background:#7A1535;border:1px solid rgba(240,122,90,0.35);border-radius:1.5rem;padding:1.75rem;">' +
+        '<div style="display:flex;align-items:center;gap:0.85rem;margin-bottom:1rem;">' +
+        '<span style="font-size:1.75rem;line-height:1;">' + route.emoji + '</span>' +
+        '<div><h3 style="font-family:\'Plus Jakarta Sans\',sans-serif;font-weight:800;font-size:1.05rem;color:#F2F0E9;line-height:1.1;">' + route.name + '</h3>' +
+        '<p style="font-size:0.77rem;color:rgba(242,240,233,0.35);margin-top:0.15rem;font-family:\'Plus Jakarta Sans\',sans-serif;">' + route.desc + '</p></div>' +
+        '</div>' +
+        metaGrid +
+        '<div style="margin-bottom:1.25rem;">' + stopsHTML + '</div>' +
+        '<a href="' + mapsUrl + '" target="_blank" rel="noopener" ' +
+        'style="display:flex;align-items:center;justify-content:center;gap:0.5rem;width:100%;padding:0.85rem;background:#F07A5A;border-radius:0.75rem;color:#F2F0E9;font-family:\'IBM Plex Mono\',monospace;font-size:0.68rem;letter-spacing:0.1em;text-transform:uppercase;text-decoration:none;transition:opacity 0.2s;" ' +
+        'onmouseover="this.style.opacity=\'0.82\'" onmouseout="this.style.opacity=\'1\'">' +
+        'Abrir ruta en Google Maps ↗</a>' +
+        '</div>';
+
+      panel.style.display = 'block';
+    }
+
+    function metaCell(label, value, color) {
+      return '<div style="padding:0.65rem 0.85rem;background:rgba(122,21,53,0.3);border-radius:0.65rem;">' +
+        '<span style="font-family:\'IBM Plex Mono\',monospace;font-size:0.52rem;color:rgba(242,240,233,0.22);letter-spacing:0.1em;text-transform:uppercase;display:block;margin-bottom:0.2rem;">' + label + '</span>' +
+        '<span style="font-family:\'IBM Plex Mono\',monospace;font-size:0.68rem;color:' + color + ';">' + value + '</span>' +
+        '</div>';
+    }
+
+    // Inicializar mapa cuando la sección entra en viewport
+    var mapObserver = new IntersectionObserver(function(entries) {
+      if (entries[0].isIntersecting) { initMap(); mapObserver.disconnect(); }
+    }, { threshold: 0.1 });
+    mapObserver.observe(document.getElementById('plann-map'));
+
+    // Animaciones de entrada de la sección mapa
+    gsap.fromTo('#map-label', { opacity: 0 }, {
+      opacity: 1, duration: 0.5,
+      scrollTrigger: { trigger: '#mapa', start: 'top 78%' }
+    });
+    gsap.fromTo('#map-title', { opacity: 0, y: 24 }, {
+      opacity: 1, y: 0, duration: 0.7, ease: 'power3.out', delay: 0.1,
+      scrollTrigger: { trigger: '#mapa', start: 'top 78%' }
+    });
+    gsap.fromTo('#map-sub', { opacity: 0, y: 14 }, {
+      opacity: 1, y: 0, duration: 0.6, ease: 'power3.out', delay: 0.22,
+      scrollTrigger: { trigger: '#mapa', start: 'top 78%' }
+    });
+
+    // ── Email form — Web3Forms (misma cuenta que el formulario de afiliación) ─
+    document.getElementById('email-form').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      const input  = document.getElementById('email-in');
+      const btn    = document.getElementById('submit-btn');
+      const btnTxt = document.getElementById('btn-text');
+      const ok     = document.getElementById('form-ok');
+      const err    = document.getElementById('form-err');
+
+      btnTxt.textContent = 'Enviando...';
+      btn.disabled = true;
+      ok.style.display = err.style.display = 'none';
+
+      try {
+        const resp = await fetch('https://api.web3forms.com/submit', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: JSON.stringify({
+            access_key: 'cfe3fb03-a720-47e1-9f92-1babae486b58',
+            subject: 'Nuevo lead PLANN — lista de espera',
+            from_name: 'PLANN Landing',
+            email: input.value.trim(),
+          })
+        });
+        const data = await resp.json();
+
+        if (data.success) {
+          input.value = '';
+          ok.style.display  = 'block';
+          err.style.display = 'none';
+          setTimeout(() => { ok.style.display = 'none'; }, 6000);
+        } else {
+          err.style.display = 'block';
+          ok.style.display  = 'none';
+          setTimeout(() => { err.style.display = 'none'; }, 5000);
+        }
+      } catch(_) {
+        err.style.display = 'block';
+        setTimeout(() => { err.style.display = 'none'; }, 5000);
+      }
+
+      btnTxt.textContent = 'Quiero saber →';
+      btn.disabled = false;
+    });
+  </script>
+
+</body>
+</html>
