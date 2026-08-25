@@ -742,7 +742,7 @@
       <nav class="desktop-nav" style="gap:1.75rem;font-size:0.8rem;color:rgba(242,240,233,0.5);font-weight:500;align-items:center;">
         <a href="#features" style="color:inherit;text-decoration:none;transition:color 0.2s" onmouseover="this.style.color='var(--crema)'" onmouseout="this.style.color='rgba(242,240,233,0.5)'">¿Cómo funciona?</a>
         <a href="#planear" style="color:inherit;text-decoration:none;transition:color 0.2s" onmouseover="this.style.color='var(--crema)'" onmouseout="this.style.color='rgba(242,240,233,0.5)'">Planear</a>
-        <a href="#protocolo" style="color:inherit;text-decoration:none;transition:color 0.2s" onmouseover="this.style.color='var(--crema)'" onmouseout="this.style.color='rgba(242,240,233,0.5)'">Comercios</a>
+        <a href="#comercios" style="color:inherit;text-decoration:none;transition:color 0.2s" onmouseover="this.style.color='var(--crema)'" onmouseout="this.style.color='rgba(242,240,233,0.5)'">Comercios</a>
         <a href="#footer" style="color:inherit;text-decoration:none;transition:color 0.2s" onmouseover="this.style.color='var(--crema)'" onmouseout="this.style.color='rgba(242,240,233,0.5)'">El Hatillo</a>
       </nav>
 
@@ -767,7 +767,7 @@
     <nav>
       <a href="#features" onclick="closeMenu()">¿Cómo funciona?</a>
       <a href="#planear" onclick="closeMenu()">Planear</a>
-      <a href="#protocolo" onclick="closeMenu()">Comercios</a>
+      <a href="#comercios" onclick="closeMenu()">Comercios</a>
       <a href="#footer" onclick="closeMenu()">El Hatillo</a>
       <a href="#footer" onclick="closeMenu()" class="btn btn-primary" style="justify-content:center;border-radius:0.75rem;margin-top:0.25rem;">Únete →</a>
     </nav>
@@ -1134,25 +1134,66 @@
         </div>
       </div>
 
-      <!-- Card B: Comercios — copy honesto (solo visibilidad al lanzamiento) -->
-      <div class="proto-card p-card" style="background:#1E120A;opacity:0;">
-        <div class="proto-inner">
-          <div>
-            <span class="f-mono" style="font-size:0.65rem;letter-spacing:0.18em;text-transform:uppercase;color:var(--arcilla);">02 / Comercios Afiliados</span>
-            <h3 class="wordmark" style="font-size:clamp(1.8rem,3.5vw,2.8rem);letter-spacing:-0.02em;line-height:1.1;margin-top:0.6rem;margin-bottom:0.75rem;">
-              Tu local, visible<br>
-              <span class="f-cormorant" style="font-style:italic;font-weight:400;color:rgba(242,240,233,0.55);">cuando buscan.</span>
+      <!-- Card B: Comercios — herramienta de venta para afiliación puerta a puerta -->
+      <div id="comercios" class="proto-card p-card" style="background:#1E120A;opacity:0;scroll-margin-top:6rem;">
+        <div style="max-width:640px;margin:0 auto;">
+
+          <!-- Encabezado — GRATIS es el elemento más visible de la tarjeta -->
+          <div style="text-align:center;margin-bottom:2.25rem;">
+            <span class="f-mono" style="font-size:0.65rem;letter-spacing:0.18em;text-transform:uppercase;color:var(--arcilla);">02 / Para tu comercio</span>
+            <h3 class="wordmark" style="font-size:clamp(3.2rem,11vw,5.5rem);letter-spacing:-0.02em;line-height:0.92;margin-top:0.6rem;color:var(--arcilla);">
+              GRATIS.
             </h3>
-            <p style="color:rgba(242,240,233,0.5);font-size:0.875rem;line-height:1.65;max-width:380px;">
-              Afíliate gratis. Tu local aparece cuando los usuarios buscan en El Hatillo. Tú propones el beneficio para tus clientes — PLANN hace el resto.
+            <p class="f-cormorant" style="font-style:italic;font-size:clamp(1.15rem,3vw,1.6rem);color:rgba(242,240,233,0.6);margin-top:0.35rem;margin-bottom:1rem;">
+              Sin costo. Sin compromiso. Sin letra chica.
+            </p>
+            <p style="color:rgba(242,240,233,0.5);font-size:0.875rem;line-height:1.65;max-width:440px;margin:0 auto;">
+              Tu local aparece cuando la gente busca en El Hatillo. Vos decidís todo — PLANN no te cobra nada, nunca.
             </p>
           </div>
-          <div style="display:flex;flex-direction:column;gap:0.85rem;">
-            <div class="step-row"><span class="step-num">01</span><div><div class="f-jakarta" style="font-weight:600;font-size:0.875rem;">Afíliate gratis</div><div style="color:rgba(242,240,233,0.38);font-size:0.78rem;margin-top:0.2rem;">Sin costo inicial · acuerdo de afiliación</div></div></div>
-            <div class="step-row"><span class="step-num">02</span><div><div class="f-jakarta" style="font-weight:600;font-size:0.875rem;">Coloca el QR en tu local</div><div style="color:rgba(242,240,233,0.38);font-size:0.78rem;margin-top:0.2rem;">Mesas, mostradores, bolsas — donde lo vean</div></div></div>
-            <div class="step-row"><span class="step-num">03</span><div><div class="f-jakarta" style="font-weight:600;font-size:0.875rem;">Apareces cuando buscan</div><div style="color:rgba(242,240,233,0.38);font-size:0.78rem;margin-top:0.2rem;">Visibilidad inmediata en tu zona</div></div></div>
-            <div class="step-row"><span class="step-num">04</span><div><div class="f-jakarta" style="font-weight:600;font-size:0.875rem;">Propón un beneficio para tus clientes</div><div style="color:rgba(242,240,233,0.38);font-size:0.78rem;margin-top:0.2rem;">Un café de cortesía, un descuento en hora muerta — tú decides</div></div></div>
+
+          <!-- 3 razones para afiliarte -->
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0.75rem;margin-bottom:2.25rem;">
+            <div style="background:rgba(240,122,90,0.06);border:1px solid rgba(240,122,90,0.15);border-radius:1.25rem;padding:1.1rem 1.15rem;">
+              <div class="f-jakarta" style="font-weight:700;font-size:0.9rem;margin-bottom:0.3rem;color:var(--crema);">Más clientes</div>
+              <div style="color:rgba(242,240,233,0.45);font-size:0.78rem;line-height:1.5;">Apareces cuando la gente busca en El Hatillo.</div>
+            </div>
+            <div style="background:rgba(240,122,90,0.06);border:1px solid rgba(240,122,90,0.15);border-radius:1.25rem;padding:1.1rem 1.15rem;">
+              <div class="f-jakarta" style="font-weight:700;font-size:0.9rem;margin-bottom:0.3rem;color:var(--crema);">Sin costo</div>
+              <div style="color:rgba(242,240,233,0.45);font-size:0.78rem;line-height:1.5;">Afiliación gratis, sin compromiso, sin letra chica.</div>
+            </div>
+            <div style="background:rgba(240,122,90,0.06);border:1px solid rgba(240,122,90,0.15);border-radius:1.25rem;padding:1.1rem 1.15rem;">
+              <div class="f-jakarta" style="font-weight:700;font-size:0.9rem;margin-bottom:0.3rem;color:var(--crema);">Sin esfuerzo</div>
+              <div style="color:rgba(242,240,233,0.45);font-size:0.78rem;line-height:1.5;">Pones un QR en tu local. PLANN hace el resto.</div>
+            </div>
           </div>
+
+          <!-- Cómo funciona — 4 pasos -->
+          <p class="f-mono" style="font-size:0.62rem;letter-spacing:0.16em;text-transform:uppercase;color:rgba(242,240,233,0.3);margin-bottom:0.85rem;">Cómo funciona para tu comercio</p>
+          <div style="display:flex;flex-direction:column;gap:0.85rem;margin-bottom:2.25rem;">
+            <div class="step-row"><span class="step-num">01</span><div><div class="f-jakarta" style="font-weight:600;font-size:0.875rem;">Te afilias gratis</div><div style="color:rgba(242,240,233,0.38);font-size:0.78rem;margin-top:0.2rem;">Sin costo · sin compromiso · acuerdo simple</div></div></div>
+            <div class="step-row"><span class="step-num">02</span><div><div class="f-jakarta" style="font-weight:600;font-size:0.875rem;">Colocas el QR en tu local</div><div style="color:rgba(242,240,233,0.38);font-size:0.78rem;margin-top:0.2rem;">Mesas, mostrador, vitrina — donde lo vean</div></div></div>
+            <div class="step-row"><span class="step-num">03</span><div><div class="f-jakarta" style="font-weight:600;font-size:0.875rem;">Apareces cuando buscan en tu zona</div><div style="color:rgba(242,240,233,0.38);font-size:0.78rem;margin-top:0.2rem;">Visibilidad inmediata en El Hatillo</div></div></div>
+            <div class="step-row"><span class="step-num">04</span><div><div class="f-jakarta" style="font-weight:600;font-size:0.875rem;">Opcional: ofreces un beneficio tuyo</div><div style="color:rgba(242,240,233,0.38);font-size:0.78rem;margin-top:0.2rem;">Vos decidís qué y cuándo — nunca es obligatorio</div></div></div>
+          </div>
+
+          <!-- Ejemplo tangible — llenar horas muertas -->
+          <div style="border-left:3px solid var(--arcilla);background:rgba(240,122,90,0.05);border-radius:0 1rem 1rem 0;padding:1.15rem 1.4rem;margin-bottom:2.25rem;">
+            <p class="f-mono" style="font-size:0.58rem;letter-spacing:0.14em;text-transform:uppercase;color:var(--arcilla);margin-bottom:0.55rem;">◈ &nbsp;Un ejemplo real</p>
+            <p class="f-cormorant" style="font-style:italic;color:rgba(242,240,233,0.85);font-size:1rem;line-height:1.5;margin-bottom:0.5rem;">
+              "Un café que ofrece un postre de cortesía de 3 a 5pm llena las mesas que antes estaban vacías."
+            </p>
+            <p style="color:rgba(242,240,233,0.42);font-size:0.8rem;line-height:1.6;">
+              Sin pagarle nada a PLANN. Vos decidís el beneficio y el horario — la idea es llenar tus horas muertas, no regalar margen en tus horas pico.
+            </p>
+          </div>
+
+          <!-- CTA -->
+          <div style="text-align:center;">
+            <button onclick="openBizModal()" class="btn btn-primary" style="font-size:0.95rem;padding:1rem 2.5rem;width:100%;justify-content:center;">Quiero afiliar mi negocio →</button>
+            <p class="f-mono" style="font-size:0.6rem;color:rgba(242,240,233,0.25);letter-spacing:0.05em;margin-top:0.75rem;">Toma menos de 2 minutos · Gratis, siempre</p>
+          </div>
+
         </div>
       </div>
 
